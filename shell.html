@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>분자 실험실</title>
+<meta name="description" content="유기 분자를 3D로 조립하고 혼성, 결합각, σ·π 결합, 작용기, 시스·트랜스 이성질체, IUPAC 이름을 확인하는 브라우저 분자 모형 도구. 일반화학 22장(유기 분자) 학습용. XYZ·MOL·Gaussian 입력(.gjf) 파일을 읽고 씁니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/*@CSS*/
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+      <g stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".9"><path d="M9 27 L20 21 L31 27 M20 21 L20 8"/></g>
+      <circle cx="20" cy="21" r="6" fill="#ff8fbd"/>
+      <g fill="#fff"><circle cx="9" cy="27" r="4"/><circle cx="31" cy="27" r="4"/><circle cx="20" cy="8" r="4"/></g>
+    </svg>
+    <div><b>분자 실험실</b><span>일반화학2 · 22장 유기 분자</span></div>
+  </div>
+  <div class="topacts">
+    <button type="button" class="tbtn" data-act="open">열기</button>
+    <button type="button" class="tbtn" data-act="save">저장</button>
+    <button type="button" class="tbtn" data-act="png">그림 저장</button>
+    <input type="file" id="file" accept=".xyz,.mol,.sdf,.gjf,.com,.txt" hidden>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="pal" id="pal" aria-label="조립 도구"></aside>
+
+  <div class="stage">
+    <div class="stagebar">
+      <div class="formula" id="headline" aria-live="polite"></div>
+      <div class="tools">
+        <button type="button" class="btn sm" data-act="undo" title="되돌리기 (Ctrl+Z)" aria-keyshortcuts="Control+Z">되돌리기</button>
+        <button type="button" class="btn sm" data-act="redo" title="다시 하기 (Ctrl+Y)" aria-keyshortcuts="Control+Y">다시</button>
+        <button type="button" class="btn sm" data-act="clean" title="결합 길이와 결합각을 이상적인 값에 맞춰 구조를 정리해요">구조 정리</button>
+        <button type="button" class="btn sm" data-act="clear">비우기</button>
+      </div>
+    </div>
+    <div class="viewbar">
+      <div class="seg" role="group" aria-label="모형" id="styleSeg">
+        <button type="button" data-act="style" data-v="ball">공·막대</button>
+        <button type="button" data-act="style" data-v="stick">막대</button>
+        <button type="button" data-act="style" data-v="space">공간 채움</button>
+        <button type="button" data-act="style" data-v="wire">선</button>
+      </div>
+      <label class="tog"><input type="checkbox" id="showH" checked> 수소</label>
+      <label class="tog"><input type="checkbox" id="porb"> p 오비탈</label>
+      <label class="tog">라벨
+        <select id="labels">
+          <option value="none">없음</option>
+          <option value="el">원소</option>
+          <option value="hyb">혼성</option>
+          <option value="chain">이름 번호</option>
+        </select>
+      </label>
+    </div>
+    <div class="view">
+      <canvas id="cv" tabindex="0" aria-label="분자 3D 모형. 끌어서 돌리고, 휠로 확대해요. 화살표 키로도 돌릴 수 있어요."></canvas>
+      <div class="vtools" role="group" aria-label="보기 조절">
+        <button type="button" data-act="zoom" data-v="1" aria-label="확대">+</button>
+        <button type="button" data-act="zoom" data-v="-1" aria-label="축소">−</button>
+        <button type="button" data-act="zoom" data-v="0" aria-label="처음 각도로">↺</button>
+      </div>
+      <div class="vcap" id="vcap" hidden></div>
+    </div>
+    <div class="rotbar" id="rotbar" hidden></div>
+    <div class="status" id="status" aria-live="polite"></div>
+  </div>
+
+  <aside class="side" aria-label="분석과 학습">
+    <nav class="stabs" role="tablist" aria-label="오른쪽 칸">
+      <button type="button" role="tab" id="t-ana" data-tab="ana" aria-controls="p-ana">분석</button>
+      <button type="button" role="tab" id="t-lib" data-tab="lib" aria-controls="p-lib">22장 도감</button>
+      <button type="button" role="tab" id="t-iso" data-tab="iso" aria-controls="p-iso">이성질체 찾기</button>
+    </nav>
+    <section class="spanel" id="p-ana" role="tabpanel" aria-labelledby="t-ana"></section>
+    <section class="spanel" id="p-lib" role="tabpanel" aria-labelledby="t-lib"></section>
+    <section class="spanel" id="p-iso" role="tabpanel" aria-labelledby="t-iso"></section>
+  </aside>
+</main>
+
+<dialog id="saveDlg" aria-labelledby="saveTitle">
+  <form method="dialog" class="dlg">
+    <h3 id="saveTitle">파일로 저장</h3>
+    <div class="seg wide" role="group" aria-label="파일 형식" id="fmtSeg">
+      <button type="button" data-fmt="gjf" aria-pressed="true">Gaussian 입력 (.gjf)</button>
+      <button type="button" data-fmt="xyz" aria-pressed="false">XYZ</button>
+      <button type="button" data-fmt="mol" aria-pressed="false">MOL</button>
+    </div>
+    <div id="gjfOpts">
+      <label class="fld">계산 줄 (route)
+        <select id="routePreset">
+          <option value="# opt freq b3lyp/6-31g(d)">구조 최적화 + 진동수 · B3LYP/6-31G(d)</option>
+          <option value="# opt b3lyp/6-31g(d)">구조 최적화 · B3LYP/6-31G(d)</option>
+          <option value="# sp hf/sto-3g">에너지 한 번 · HF/STO-3G (가벼움)</option>
+          <option value="# opt hf/3-21g">구조 최적화 · HF/3-21G</option>
+          <option value="# pop=full b3lyp/6-31g(d)">분자 오비탈 출력 · B3LYP/6-31G(d)</option>
+        </select>
+      </label>
+      <label class="fld"><span>직접 고치기</span><input type="text" id="route" spellcheck="false"></label>
+      <div class="frow">
+        <label class="fld">전하 <input type="number" id="charge" step="1"></label>
+        <label class="fld">스핀 다중도 <input type="number" id="mult" min="1" step="1"></label>
+      </div>
+    </div>
+    <label class="fld">파일 이름 <input type="text" id="fname" spellcheck="false"></label>
+    <p class="sub" id="saveNote"></p>
+    <div class="dlgbtns">
+      <button type="submit" class="btn" value="cancel">취소</button>
+      <button type="button" class="btn primary" id="doSave">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status"></div>
+<span id="probe" aria-hidden="true"></span>
+<script>
+/*@JS*/
+</script>
+</body>
+</html>
