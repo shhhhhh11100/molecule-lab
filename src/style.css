@@ -81,6 +81,8 @@ b { font-weight: 700; }
 .view canvas.turning { cursor: grabbing; }
 .view canvas.aim { cursor: crosshair; }
 .view canvas:focus-visible { box-shadow: inset 0 0 0 3px var(--co); }
+.view canvas.ov { pointer-events: none; }
+.view .glmsg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, 86%); padding: 16px 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-weight: 600; text-align: center; box-shadow: 0 8px 28px rgb(0 0 0 / .12); }
 .vtools { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 6px; }
 .vtools button { width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--chip); color: var(--ink); font: 600 18px var(--font); cursor: pointer; }
 .vtools button:hover { border-color: var(--co); color: var(--co); }

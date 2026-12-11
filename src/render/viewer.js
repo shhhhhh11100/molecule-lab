@@ -1,0 +1,359 @@
+/* render/viewer.js — three.js 분자 보기
+   · WebGL2(three.js): 원자 공, 반씩 원소 색인 결합 원기둥(이중·삼중·방향족 점선), p 오비탈 로브.
+     같은 모양은 InstancedMesh 하나로 그려서 원자 수백 개도 부드럽게 돈다.
+   · 2D 겹 캔버스(.ov): 라벨, 측정, 고른·가리킨·강조 표시, 빈 화면 안내 — v1(Canvas 2D)과 같은 모양.
+   · 투영(proj)·고르기(pick)는 v1과 같은 핀홀 카메라 식을 쓰고 three.js 카메라를 그 식에 맞춘다:
+       화면 x = W/2 + pan.x + q.x·f/(D − q.z),  f = D·s,  q = R·(p − center)
+   · 앱은 필드(style, showH, labels, porb, sel, hover, hl, measure, selBond, chainNo, zoom, pan, R)를 바꾼 뒤 draw()를 부른다.
+     draw()는 매번 this.m에서 인스턴스 행렬을 다시 만든다(결합 회전 막대는 좌표를 제자리에서 바꾼다).
+   · WebGL2를 쓸 수 없으면 안내 문구를 보여 주고, 같은 API로 아무것도 그리지 않는다(분석·도감·파일은 그대로). ?gl=0 으로 시험 */
+import {
+  WebGLRenderer, Scene, PerspectiveCamera, Group, InstancedMesh, InstancedBufferAttribute,
+  SphereGeometry, CylinderGeometry, LatheGeometry, MeshPhongMaterial, MeshBasicMaterial,
+  HemisphereLight, DirectionalLight, Matrix4, Vector3, Vector2, Quaternion, Color, DynamicDrawUsage, NoToneMapping,
+} from 'three';
+import { add, sub, mul, dot, cross, norm, len, rings, hyb, adj } from '../engine/index.js';
+import { COL, LOBE } from './colors.js';
+import { TH, refreshTheme } from './theme.js';
+import { pOrbitals } from './porb.js';
+import { buildScene, atomRadius, BOND_R, MULTI_D } from './scene.js';
+import { t } from '../i18n/index.js';
+
+/* ---------- 회전 행렬 (v1과 같은 3×3, 행 우선) ---------- */
+const mm = (A, B) => A.map(r => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+const mv = (A, v) => [A[0][0] * v[0] + A[0][1] * v[1] + A[0][2] * v[2], A[1][0] * v[0] + A[1][1] * v[1] + A[1][2] * v[2], A[2][0] * v[0] + A[2][1] * v[1] + A[2][2] * v[2]];
+const rx = a => { const c = Math.cos(a), s = Math.sin(a); return [[1, 0, 0], [0, c, -s], [0, s, c]]; };
+const ry = a => { const c = Math.cos(a), s = Math.sin(a); return [[c, 0, s], [0, 1, 0], [-s, 0, c]]; };
+const ortho = A => { const r0 = norm(A[0]); const r1 = norm(sub(A[1], mul(r0, dot(r0, A[1])))); return [r0, r1, cross(r0, r1)]; };
+export const defaultView = () => mm(rx(0.35), ry(-0.45));
+const FONT = '"IBM Plex Sans KR", "Malgun Gothic", sans-serif';
+
+// WebGL2 사용 가능? (three.js r163부터 WebGL1은 지원하지 않는다)
+export function webgl2Available() {
+  try { const c = document.createElement('canvas'); return !!(window.WebGL2RenderingContext && c.getContext('webgl2')); } catch (e) { return false; }
+}
+const glDisabledByUrl = () => { try { return new URLSearchParams(location.search).get('gl') === '0'; } catch (e) { return false; } };
+
+/* ---------- InstancedMesh 묶음: 필요한 만큼 늘리고 count로 그릴 개수를 정한다 ---------- */
+class Pool {
+  constructor(parent, geo, mat) { this.parent = parent; this.geo = geo; this.mat = mat; this.cap = 0; this.mesh = null; this.ensure(64); }
+  ensure(n) {
+    if (n <= this.cap) return;
+    const cap = Math.max(n, this.cap * 2, 64);
+    if (this.mesh) { this.parent.remove(this.mesh); this.mesh.dispose(); }
+    const mesh = new InstancedMesh(this.geo, this.mat, cap);
+    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(DynamicDrawUsage);
+    mesh.frustumCulled = false; mesh.count = 0;
+    this.parent.add(mesh); this.mesh = mesh; this.cap = cap;
+  }
+  setMaterial(mat) { if (this.mat !== mat) { this.mat = mat; this.mesh.material = mat; } }
+  begin(n) { this.ensure(n); this.n = n; this.mesh.count = n; }
+  end() { this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true; }
+  dispose() { if (this.mesh) { this.parent.remove(this.mesh); this.mesh.dispose(); } }
+}
+
+// p 오비탈 로브: 핵(y=0)에서 뾰족하게 시작해 바깥쪽이 둥근 물방울 (v1 타원: 핵에서 0.04–1.40 Å, 반폭 0.32 Å)
+function lobeGeometry() {
+  const pts = [], L = 1.42, k = 0.76, n = 28;
+  for (let i = 0; i <= n; i++) { const u = i / n; pts.push(new Vector2(k * Math.pow(u, 0.8) * Math.pow(1 - u, 0.45), u * L)); }
+  return new LatheGeometry(pts, 32);
+}
+
+const ALL = new Set();
+const _m = new Matrix4(), _q = new Quaternion(), _p = new Vector3(), _s = new Vector3(), _d = new Vector3(), _Y = new Vector3(0, 1, 0), _one = new Vector3(1, 1, 1), _c = new Color();
+const colorCache = new Map();
+const colorOf = el => { let c = colorCache.get(el); if (!c) { c = new Color(COL[el] || '#999999'); colorCache.set(el, c); } return c; };
+
+export class Viewer {
+  constructor(cv, opt) {
+    this.cv = cv; this.opt = opt || {};
+    this.R = defaultView(); this.zoom = 1; this.pan = [0, 0]; this.center = [0, 0, 0]; this.ext = 4; this.rCur = 4;
+    this.m = null; this.style = 'ball'; this.showH = true; this.labels = 'none'; this.porb = false;
+    this.sel = new Set(); this.hover = null; this.hl = new Set(); this.measure = []; this.selBond = -1; this.chainNo = null;
+    this.W = 0; this.H = 0; this.dpr = 1; this.porbCache = null; this.dirty = true; this.raf = 0; this.P = null;
+    // 겹 캔버스(라벨·측정·강조)
+    this.ov = document.createElement('canvas'); this.ov.className = 'ov'; this.ov.setAttribute('aria-hidden', 'true');
+    cv.insertAdjacentElement('afterend', this.ov); this.octx = this.ov.getContext('2d');
+    this.mode = 'none';
+    // opt.gl === false 또는 주소의 ?gl=0 → WebGL 없이(안내 문구만) 시험
+    if (this.opt.gl !== false && !glDisabledByUrl()) { try { this.initGL(); this.mode = 'webgl'; } catch (e) { this.glError = String(e && e.message || e); } }
+    if (this.mode !== 'webgl') this.showNotice('view.noWebGL');
+    this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(cv);
+    this.bind(); ALL.add(this);
+  }
+  /* ---------- three.js 준비 ---------- */
+  initGL() {
+    if (!webgl2Available()) throw new Error('WebGL2 unavailable');
+    const gl = this.gl = new WebGLRenderer({ canvas: this.cv, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    gl.setClearColor(0x000000, 0); gl.toneMapping = NoToneMapping;
+    const scene = this.scene = new Scene();
+    this.cam = new PerspectiveCamera(20, 1, 0.1, 100);
+    scene.add(new HemisphereLight(0xffffff, 0x3a4250, 1.55));
+    const key = new DirectionalLight(0xffffff, 2.3); key.position.set(-3.5, 4.5, 6); scene.add(key);       // 왼쪽 위 앞에서 (v1 하이라이트 방향)
+    const fill = new DirectionalLight(0xffffff, 0.45); fill.position.set(4, -2, 3); scene.add(fill);
+    this.root = new Group(); this.root.matrixAutoUpdate = false; scene.add(this.root);
+    this.matLit = new MeshPhongMaterial({ color: 0xffffff, shininess: 70, specular: 0x3a3a3a });
+    this.matFlat = new MeshBasicMaterial({ color: 0xffffff });
+    this.matLobe = new MeshPhongMaterial({ color: 0xffffff, shininess: 30, specular: 0x202020, transparent: true, opacity: 0.7, depthWrite: false });
+    this.balls = new Pool(this.root, new SphereGeometry(1, 28, 18), this.matLit);
+    this.sticks = new Pool(this.root, new CylinderGeometry(1, 1, 1, 18, 1, false), this.matLit);
+    this.lobes = new Pool(this.root, lobeGeometry(), this.matLobe);
+    this.lobeCol = { pos: new Color(LOBE.pos), neg: new Color(LOBE.neg) };
+    this.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; this.showNotice('view.glLost'); });
+    this.cv.addEventListener('webglcontextrestored', () => { this.lost = false; this.hideNotice(); this.draw(); });
+  }
+  showNotice(key) {
+    if (!this.notice) { this.notice = document.createElement('div'); this.notice.className = 'glmsg'; this.notice.setAttribute('role', 'alert'); this.cv.parentElement.appendChild(this.notice); }
+    this.noticeKey = key; this.notice.hidden = false; this.notice.textContent = t(key);
+  }
+  hideNotice() { if (this.notice) { this.notice.hidden = true; this.noticeKey = null; } }
+  resize() {
+    const r = this.cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (!r.width || !r.height) return;
+    this.W = r.width; this.H = r.height; this.dpr = dpr;
+    this.ov.width = Math.round(r.width * dpr); this.ov.height = Math.round(r.height * dpr);
+    this.octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (this.gl) { this.gl.setPixelRatio(dpr); this.gl.setSize(r.width, r.height, false); }
+    this.draw();
+  }
+  setMol(m, fit) {
+    this.m = m; this.porbCache = null; this._rings = null;
+    if (fit) this.fit();
+    this.draw();
+  }
+  fit() {
+    const m = this.m; if (!m || !m.atoms.length) { this.center = [0, 0, 0]; this.ext = 4; return; }
+    let c = [0, 0, 0]; m.atoms.forEach(a => { c = add(c, a.p); }); c = mul(c, 1 / m.atoms.length);
+    let r = 0; m.atoms.forEach(a => { r = Math.max(r, len(sub(a.p, c))); });
+    this.center = c; this.ext = Math.max(2.4, r + 1.4); this.zoom = 1; this.pan = [0, 0];
+  }
+  resetView() { this.R = defaultView(); this.fit(); this.draw(); }
+  get s() { return Math.min(this.W, this.H) / (2 * this.ext) * this.zoom; }
+  // 카메라 거리(Å). v1은 30 Å 고정이었다. 큰 분자는 카메라 뒤로 넘어가지 않게 멀리 둔다(가운데 평면의 배율 s는 그대로)
+  get D() { return Math.max(30, 4 * this.ext, 2 * this.rCur + 4); }
+  // [화면 x, 화면 y, 깊이(클수록 앞), 그 깊이에서 1 Å의 화면 픽셀 수]
+  proj(p) { const q = mv(this.R, sub(p, this.center)), D = this.D, k = this.s * D / (D - q[2]); return [this.W / 2 + this.pan[0] + q[0] * k, this.H / 2 + this.pan[1] - q[1] * k, q[2], k]; }
+  visible(i) { return this.showH || this.m.atoms[i].el !== 'H'; }
+  radius(el) { return atomRadius(this.style, el); }
+  ringsOf() { if (!this._rings || this._ringsFor !== this.m) { this._rings = rings(this.m); this._ringsFor = this.m; } return this._rings; }
+  /* ---------- 그리기: draw()는 다시 만들기 + 그리기, redraw()는 보기만 바꿔 그리기 ---------- */
+  draw() { this.dirty = true; this.schedule(); }
+  redraw() { this.schedule(); }
+  schedule() { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.renderNow(); }); }
+  renderNow() {
+    if (this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
+    if (!this.W) return;
+    const has = this.m && this.m.atoms.length;
+    if (this.gl && !this.lost) {
+      // 보기 설정이 바뀌었으면 draw()를 부르지 않았어도 다시 만든다
+      const key = `${this.style}|${this.showH}|${this.labels !== 'none'}|${this.porb}`;
+      if (this.dirty || key !== this.builtKey || (this.viewDep && this.builtR !== this.R)) { this.rebuild(); this.dirty = false; this.builtKey = key; }
+      this.updateCamera();
+      this.gl.render(this.scene, this.cam);
+    } else this.dirty = false;
+    this.P = has ? this.m.atoms.map(a => this.proj(a.p)) : null;
+    this.drawOverlay();
+  }
+  rebuild() {
+    const m = this.m, style = this.style;
+    this.builtR = this.R;
+    if (!m || !m.atoms.length) { this.balls.begin(0); this.sticks.begin(0); this.lobes.begin(0); this.viewDep = false; return; }
+    const porb = this.porb && style !== 'space';
+    if (porb && !this.porbCache) this.porbCache = pOrbitals(m);
+    const sc = buildScene(m, { style, showH: this.showH, labels: this.labels, porbList: porb ? this.porbCache : null, viewZ: this.R[2], rings: this.ringsOf() });
+    this.viewDep = sc.viewDep;
+    let r2 = 0; for (const a of m.atoms) { const d = len(sub(a.p, this.center)); if (d > r2) r2 = d; }
+    this.rCur = r2 + 2.2;
+    const mat = style === 'wire' ? this.matFlat : this.matLit;
+    this.balls.setMaterial(mat); this.sticks.setMaterial(mat);
+    // 공
+    const B = this.balls; B.begin(sc.spheres.length);
+    sc.spheres.forEach((s, i) => { _m.makeScale(s.r, s.r, s.r).setPosition(s.p[0], s.p[1], s.p[2]); B.mesh.setMatrixAt(i, _m); B.mesh.setColorAt(i, colorOf(s.el)); });
+    B.end();
+    // 원기둥 (Y축 높이 1인 원기둥을 a→b로 늘이고 돌린다)
+    const C = this.sticks; C.begin(sc.cyls.length);
+    sc.cyls.forEach((c, i) => {
+      _d.set(c.b[0] - c.a[0], c.b[1] - c.a[1], c.b[2] - c.a[2]); const L = _d.length() || 1e-6; _d.multiplyScalar(1 / L);
+      _q.setFromUnitVectors(_Y, _d); _p.set((c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2, (c.a[2] + c.b[2]) / 2); _s.set(c.r, L, c.r);
+      C.mesh.setMatrixAt(i, _m.compose(_p, _q, _s)); C.mesh.setColorAt(i, colorOf(c.el));
+    });
+    C.end();
+    // p 오비탈
+    const O = this.lobes; O.begin(sc.lobes.length);
+    sc.lobes.forEach((l, i) => {
+      _d.set(l.dir[0], l.dir[1], l.dir[2]).normalize(); _q.setFromUnitVectors(_Y, _d); _p.set(l.p[0], l.p[1], l.p[2]);
+      O.mesh.setMatrixAt(i, _m.compose(_p, _q, _one)); O.mesh.setColorAt(i, l.sign > 0 ? this.lobeCol.pos : this.lobeCol.neg);
+    });
+    O.end();
+  }
+  updateCamera() {
+    const W = this.W, H = this.H, D = this.D, f = D * this.s, cam = this.cam;
+    cam.fov = 2 * Math.atan(H / (2 * f)) * 180 / Math.PI; cam.aspect = W / H;
+    cam.near = Math.max(0.01, D - this.rCur - 2); cam.far = D + this.rCur + 2;
+    cam.position.set(0, 0, D); cam.setViewOffset(W, H, -this.pan[0], -this.pan[1], W, H); cam.updateProjectionMatrix();
+    const R = this.R, c = this.center;
+    this.root.matrix.set(R[0][0], R[0][1], R[0][2], 0, R[1][0], R[1][1], R[1][2], 0, R[2][0], R[2][1], R[2][2], 0, 0, 0, 0, 1)
+      .multiply(_m.makeTranslation(-c[0], -c[1], -c[2]));
+    this.root.matrixWorldNeedsUpdate = true;
+  }
+  /* ---------- 겹 캔버스: 강조·라벨·측정 (v1 drawAtom의 고리 + drawOverlay) ---------- */
+  drawOverlay() {
+    const ctx = this.octx, W = this.W, H = this.H, m = this.m, P = this.P;
+    ctx.clearRect(0, 0, W, H);
+    if (!m || !m.atoms.length) { if (this.mode === 'webgl') this.drawEmpty(); return; }
+    if (this.mode !== 'webgl' || this.lost) return;
+    ctx.save();
+    // 고른 결합 (결합 회전·보기 도구): v1은 결합 아래에 굵은 강조색 선을 깔았다 → 반투명 띠로 덮는다
+    const sb = m.bonds[this.selBond];
+    if (sb && this.visible(sb.a) && this.visible(sb.b)) {
+      const a = P[sb.a], b = P[sb.b], k = (a[3] + b[3]) / 2, multi = sb.o >= 2 || sb.o === 1.5;
+      const w = (2 * BOND_R[this.style === 'space' ? 'ball' : this.style][multi ? 1 : 0] + (multi ? 2 * MULTI_D[this.style === 'space' ? 'ball' : this.style] * (sb.o === 3 ? 1.5 : sb.o === 1.5 ? 0.8 : 1) : 0)) * k + 6;
+      ctx.globalAlpha = 0.45; ctx.strokeStyle = TH.acc; ctx.lineWidth = w; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    // 원자 고리: 강조(노랑), 고름(강조색), 가리킴(청록)
+    const ring = (p, r, c, w, extra) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(r, 6) + extra, 0, 7); ctx.stroke(); };
+    const hov = this.hover && this.hover.type === 'atom' ? this.hover.i : -1;
+    const marks = new Set([...this.hl, ...this.sel]); if (hov >= 0) marks.add(hov);
+    for (const i of marks) {
+      if (!m.atoms[i] || !this.visible(i)) continue;
+      const p = P[i], r = this.radius(m.atoms[i].el) * p[3];
+      if (this.hl.has(i)) { ctx.fillStyle = 'rgba(255, 196, 0, .30)'; ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(r, 7) + 6, 0, 7); ctx.fill(); ring(p, r, 'rgba(230,160,0,.95)', 2.2, 5); }
+      if (this.sel.has(i)) ring(p, r, TH.acc, 3, 3);
+      if (hov === i) ring(p, r, TH.co, 2.4, 4);
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // 라벨
+    if (this.labels !== 'none') {
+      const A = this.labels === 'hyb' ? adj(m) : null;
+      m.atoms.forEach((a, i) => {
+        if (!this.visible(i)) return;
+        let tx = '';
+        if (this.labels === 'el') tx = a.el + (a.q ? (a.q > 0 ? '+' : '−') : '');
+        else if (this.labels === 'hyb') { const h = hyb(m, A, i); tx = h ? h.replace('sp3', 'sp³').replace('sp2', 'sp²') : ''; }
+        else if (this.labels === 'chain') tx = this.chainNo && this.chainNo.has(i) ? String(this.chainNo.get(i)) : '';
+        if (!tx) return;
+        const p = P[i], fs = a.el === 'H' && this.labels === 'el' ? 11 : 13;
+        ctx.font = `700 ${fs}px ${FONT}`;
+        const w = ctx.measureText(tx).width + 8;
+        if (this.labels === 'el' && this.style !== 'wire') { ctx.fillStyle = a.el === 'H' || a.el === 'S' ? '#1b2235' : '#fff'; ctx.fillText(tx, p[0], p[1] + 0.5); return; }
+        const y = this.labels === 'el' ? p[1] : p[1] - this.radius(a.el) * p[3] - 9;
+        ctx.fillStyle = this.labels === 'chain' ? TH.acc : TH.dark ? 'rgba(20,26,43,.85)' : 'rgba(255,255,255,.9)';
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(p[0] - w / 2, y - 9, w, 18, 6); else ctx.rect(p[0] - w / 2, y - 9, w, 18); ctx.fill();
+        ctx.fillStyle = this.labels === 'chain' ? '#fff' : TH.ink; ctx.fillText(tx, p[0], y + 0.5);
+      });
+    }
+    // 측정
+    const ms = this.measure.filter(i => m.atoms[i]);
+    if (ms.length) {
+      ctx.setLineDash([5, 4]); ctx.strokeStyle = TH.acc; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ms.forEach((i, k) => { const p = P[i]; if (k) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); ctx.stroke();
+      ctx.setLineDash([]);
+      ms.forEach((i, k) => {
+        const p = P[i];
+        ctx.fillStyle = TH.acc; ctx.beginPath(); ctx.arc(p[0] + 12, p[1] - 12, 9, 0, 7); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = `700 12px ${FONT}`; ctx.fillText(String(k + 1), p[0] + 12, p[1] - 11.5);
+      });
+    }
+    // 가리킨 결합
+    if (this.hover && this.hover.type === 'bond' && m.bonds[this.hover.k]) {
+      const b = m.bonds[this.hover.k], a = P[b.a], c = P[b.b];
+      ctx.strokeStyle = TH.co; ctx.globalAlpha = 0.5; ctx.lineWidth = 10; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+  drawEmpty() {
+    const ctx = this.octx; ctx.save();
+    ctx.fillStyle = TH.muted; ctx.textAlign = 'center'; ctx.font = `600 15px ${FONT}`;
+    ctx.fillText(t('view.empty'), this.W / 2, this.H / 2);
+    ctx.restore();
+  }
+  /* ---------- 고르기 (v1과 같음: 화면에서 가장 앞에 있는 원자, 최소 9 px, 결합은 9 px 안) ---------- */
+  pick(x, y, want) {
+    const m = this.m; if (!m || this.mode !== 'webgl') return null;
+    let best = null, bz = -1e9;
+    if (want !== 'bond') m.atoms.forEach((a, i) => {
+      if (!this.visible(i)) return;
+      const p = this.proj(a.p), r = Math.max(9, this.radius(a.el) * p[3] + 3);
+      if (Math.hypot(p[0] - x, p[1] - y) < r && p[2] > bz) { bz = p[2]; best = { type: 'atom', i }; }
+    });
+    if (best && want !== 'bond') return best;
+    if (want === 'atom') return null;
+    let bd = 1e9;
+    m.bonds.forEach((b, k) => {
+      if (!this.visible(b.a) || !this.visible(b.b)) return;
+      const p = this.proj(m.atoms[b.a].p), q = this.proj(m.atoms[b.b].p);
+      const dx = q[0] - p[0], dy = q[1] - p[1], l2 = dx * dx + dy * dy || 1;
+      let u = ((x - p[0]) * dx + (y - p[1]) * dy) / l2; u = Math.max(0, Math.min(1, u));
+      const d = Math.hypot(p[0] + u * dx - x, p[1] + u * dy - y);
+      if (d < 9 && d < bd) { bd = d; best = { type: 'bond', k }; }
+    });
+    return best;
+  }
+  rotate(dx, dy) { this.R = ortho(mm(mm(ry(dx), rx(dy)), this.R)); this.redraw(); }
+  setZoom(z) { this.zoom = Math.max(0.3, Math.min(6, z)); this.redraw(); }
+  bind() {
+    const cv = this.cv, pts = new Map();
+    let start = null, moved = false, pinch = 0, panMode = false;
+    cv.addEventListener('pointerdown', e => {
+      cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+      start = [e.clientX, e.clientY]; moved = false; panMode = e.button === 2 || e.shiftKey;
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); }
+    });
+    cv.addEventListener('pointermove', e => {
+      const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      if (!pts.has(e.pointerId)) {
+        const h = this.opt.hoverWant ? this.pick(x, y, this.opt.hoverWant()) : null;
+        if (JSON.stringify(h) !== JSON.stringify(this.hover)) { this.hover = h; this.redraw(); }
+        return;
+      }
+      const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 5) moved = true;
+      if (!moved) return;
+      cv.classList.add('turning');
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pinch) this.setZoom(this.zoom * d / pinch); pinch = d; return;
+      }
+      const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+      if (panMode) { this.pan = [this.pan[0] + dx, this.pan[1] + dy]; this.redraw(); }
+      else this.rotate(dx * 0.01, dy * 0.01);
+    });
+    const end = e => {
+      if (!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId); cv.classList.remove('turning');
+      if (!moved && pts.size === 0 && e.type === 'pointerup' && e.button !== 2) {
+        const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+        if (this.opt.onClick) this.opt.onClick(this.pick(x, y, this.opt.clickWant ? this.opt.clickWant() : null), e);
+      }
+      if (pts.size < 2) pinch = 0;
+    };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    cv.addEventListener('pointerleave', () => { if (this.hover) { this.hover = null; this.redraw(); } });
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    cv.addEventListener('wheel', e => { e.preventDefault(); this.setZoom(this.zoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+    cv.addEventListener('keydown', e => {
+      const k = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
+      if (k) { e.preventDefault(); this.rotate(k[0], k[1]); }
+      else if (e.key === '+' || e.key === '=') this.setZoom(this.zoom * 1.15);
+      else if (e.key === '-') this.setZoom(this.zoom / 1.15);
+    });
+  }
+  // PNG: 테마 바탕 + 3D + 겹 캔버스. WebGL 버퍼는 그린 직후 같은 작업 안에서 복사한다(preserveDrawingBuffer 없이)
+  toPNG(cb) {
+    if (this.mode !== 'webgl' || this.lost || !this.W) { cb(null); return; }
+    const c = document.createElement('canvas');
+    c.width = this.ov.width; c.height = this.ov.height;
+    const g = c.getContext('2d'); g.fillStyle = TH.bg; g.fillRect(0, 0, c.width, c.height);
+    this.renderNow();
+    g.drawImage(this.cv, 0, 0, c.width, c.height); g.drawImage(this.ov, 0, 0);
+    c.toBlob(cb, 'image/png');
+  }
+  // 언어가 바뀌면 캔버스 안 글자(빈 화면 안내, WebGL 안내)를 다시 쓴다
+  relabel() { if (this.notice && this.noticeKey) this.notice.textContent = t(this.noticeKey); this.redraw(); }
+}
+
+export function redrawAll() { refreshTheme(); ALL.forEach(v => v.draw()); }
+export function relabelAll() { ALL.forEach(v => v.relabel()); }

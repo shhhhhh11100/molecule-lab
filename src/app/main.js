@@ -1,6 +1,6 @@
 /* app/main.js — 화면: 조립 도구, 3D 무대, 분석·22장 도감·이성질체 찾기, 파일 */
 import * as MOL from '../engine/index.js';
-import * as R3 from '../render/canvas2d.js';
+import * as R3 from '../render/index.js';
 import { LIB, CHAL } from '../data/library.js';
 const DATA = { LIB, CHAL };
 const $ = s => document.querySelector(s);
@@ -465,7 +465,7 @@ document.addEventListener('click', e => {
     case 'chalshow': { const c = DATA.CHAL.find(x => x.id === S.chal); const d = chalData(c)[+v]; const keep = S.verdict; loadMol(MOL.fromSmiles(d.s)); S.verdict = keep; renderIso(); break; }
     case 'open': $('#file').click(); break;
     case 'save': openSave(); break;
-    case 'png': if (!S.m.atoms.length) toast('그릴 분자가 없어요'); else V.toPNG(blob => download(baseName() + '.png', blob)); break;
+    case 'png': if (!S.m.atoms.length) toast('그릴 분자가 없어요'); else V.toPNG(blob => { if (blob) download(baseName() + '.png', blob); else toast('3D 보기를 쓸 수 없어 PNG로 저장하지 못했어요'); }); break;
   }
 });
 document.addEventListener('submit', e => {
@@ -511,4 +511,4 @@ loadMol(MOL.fromSmiles('C/C=C\\C'), { lib: { g: start, i: DATA.LIB[start].items.
 S.hist = [];
 refresh(true);
 toolHint();
-window.MLAB = { S, V, MOL, refresh };   // 콘솔에서 살펴보기용
+window.MLAB = { S, V, MOL, R3, refresh };   // 콘솔에서 살펴보기용
