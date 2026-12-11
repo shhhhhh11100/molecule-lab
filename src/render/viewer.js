@@ -267,7 +267,13 @@ export class Viewer {
   drawEmpty() {
     const ctx = this.octx; ctx.save();
     ctx.fillStyle = TH.muted; ctx.textAlign = 'center'; ctx.font = `600 15px ${FONT}`;
-    ctx.fillText(t('view.empty'), this.W / 2, this.H / 2);
+    // 폭이 모자라면 낱말 단위로 줄을 나눈다 (영어 문장이 더 길어 좁은 화면에서 잘리지 않게). 넓으면 v1처럼 한 줄
+    const lines = [], max = Math.max(120, this.W - 32);
+    for (const w of t('view.empty').split(' ')) {
+      const s = lines.length ? lines[lines.length - 1] + ' ' + w : w;
+      if (lines.length && ctx.measureText(s).width <= max) lines[lines.length - 1] = s; else lines.push(w);
+    }
+    lines.forEach((l, i) => ctx.fillText(l, this.W / 2, this.H / 2 + (i - (lines.length - 1) / 2) * 21));
     ctx.restore();
   }
   /* ---------- 고르기 (v1과 같음: 화면에서 가장 앞에 있는 원자, 최소 9 px, 결합은 9 px 안) ---------- */

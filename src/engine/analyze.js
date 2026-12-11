@@ -96,7 +96,7 @@ export function analyze(m) {
     const nring = rs.length, ar = bt.CCar > 0, d = bt.CC2, t = bt.CC3;
     if (ar) cls = { key: 'arom', ko: '방향족 탄화수소', note: '벤젠 고리: 평면 육각형, 120°, π 전자 비편재화 → 첨가 대신 치환 반응' };
     else if (t) cls = { key: 'alkyne', ko: '알카인', gen: 'CₙH₂ₙ₋₂', ok: !nring && t === 1 && !d && nH === 2 * nC - 2, note: 'C≡C: σ 1개 + π 2개, sp 탄소 180° 직선' };
-    else if (d) cls = { key: 'alkene', ko: nring ? '고리형 알켄' : '알켄', gen: nring ? null : 'CₙH₂ₙ', ok: !nring && d === 1 && nH === 2 * nC, note: 'C=C: σ 1개 + π 1개, sp² 탄소 120° 평면, 첨가 반응' };
+    else if (d) cls = { key: 'alkene', ring: nring > 0, ko: nring ? '고리형 알켄' : '알켄', gen: nring ? null : 'CₙH₂ₙ', ok: !nring && d === 1 && nH === 2 * nC, note: 'C=C: σ 1개 + π 1개, sp² 탄소 120° 평면, 첨가 반응' };
     else if (nring) cls = { key: 'cyclo', ko: '사이클로알케인', gen: 'CₙH₂ₙ', ok: nring === 1 && nH === 2 * nC, note: '고리형 알케인: 같은 C 수의 알케인보다 H가 2개 적어요' };
     else cls = { key: 'alkane', ko: '알케인', gen: 'CₙH₂ₙ₊₂', ok: nH === 2 * nC + 2, note: '포화 탄화수소: 단일 결합만, sp³ 탄소 109.5°' };
     if (cls.gen) cls.n = nC;

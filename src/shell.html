@@ -11,6 +11,7 @@
 </style>
 </head>
 <body>
+<!-- 글자는 한국어로 적어 두고, 언어를 바꾸면 data-i18n(글자)·data-i18n-aria(aria-label)·data-i18n-title(title) 키로 표(src/i18n)에서 바꿔 넣는다 -->
 <header class="top">
   <div class="brand">
     <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
@@ -18,53 +19,54 @@
       <circle cx="20" cy="21" r="6" fill="#ff8fbd"/>
       <g fill="#fff"><circle cx="9" cy="27" r="4"/><circle cx="31" cy="27" r="4"/><circle cx="20" cy="8" r="4"/></g>
     </svg>
-    <div><b>분자 실험실</b><span>일반화학2 · 22장 유기 분자</span></div>
+    <div><b data-i18n="app.name">분자 실험실</b><span data-i18n="app.sub">일반화학2 · 22장 유기 분자</span></div>
   </div>
   <div class="topacts">
-    <button type="button" class="tbtn" data-act="open">열기</button>
-    <button type="button" class="tbtn" data-act="save">저장</button>
-    <button type="button" class="tbtn" data-act="png">그림 저장</button>
+    <button type="button" class="tbtn" data-act="open" data-i18n="top.open">열기</button>
+    <button type="button" class="tbtn" data-act="save" data-i18n="top.save">저장</button>
+    <button type="button" class="tbtn" data-act="png" data-i18n="top.png">그림 저장</button>
+    <button type="button" class="tbtn lang" data-act="lang" data-v="en" lang="en" title="영어로 보기" data-i18n-title="top.langTitle">English</button>
     <input type="file" id="file" accept=".xyz,.mol,.sdf,.gjf,.com,.txt" hidden>
   </div>
 </header>
 
 <main class="layout">
-  <aside class="pal" id="pal" aria-label="조립 도구"></aside>
+  <aside class="pal" id="pal" aria-label="조립 도구" data-i18n-aria="pal.aria"></aside>
 
   <div class="stage">
     <div class="stagebar">
       <div class="formula" id="headline" aria-live="polite"></div>
       <div class="tools">
-        <button type="button" class="btn sm" data-act="undo" title="되돌리기 (Ctrl+Z)" aria-keyshortcuts="Control+Z">되돌리기</button>
-        <button type="button" class="btn sm" data-act="redo" title="다시 하기 (Ctrl+Y)" aria-keyshortcuts="Control+Y">다시</button>
-        <button type="button" class="btn sm" data-act="clean" title="결합 길이와 결합각을 이상적인 값에 맞춰 구조를 정리해요">구조 정리</button>
-        <button type="button" class="btn sm" data-act="clear">비우기</button>
+        <button type="button" class="btn sm" data-act="undo" title="되돌리기 (Ctrl+Z)" aria-keyshortcuts="Control+Z" data-i18n="tb.undo" data-i18n-title="tb.undoTitle">되돌리기</button>
+        <button type="button" class="btn sm" data-act="redo" title="다시 하기 (Ctrl+Y)" aria-keyshortcuts="Control+Y" data-i18n="tb.redo" data-i18n-title="tb.redoTitle">다시</button>
+        <button type="button" class="btn sm" data-act="clean" title="결합 길이와 결합각을 이상적인 값에 맞춰 구조를 정리해요" data-i18n="tb.clean" data-i18n-title="tb.cleanTitle">구조 정리</button>
+        <button type="button" class="btn sm" data-act="clear" data-i18n="tb.clear">비우기</button>
       </div>
     </div>
     <div class="viewbar">
-      <div class="seg" role="group" aria-label="모형" id="styleSeg">
-        <button type="button" data-act="style" data-v="ball">공·막대</button>
-        <button type="button" data-act="style" data-v="stick">막대</button>
-        <button type="button" data-act="style" data-v="space">공간 채움</button>
-        <button type="button" data-act="style" data-v="wire">선</button>
+      <div class="seg" role="group" aria-label="모형" data-i18n-aria="vb.model" id="styleSeg">
+        <button type="button" data-act="style" data-v="ball" data-i18n="vb.ball">공·막대</button>
+        <button type="button" data-act="style" data-v="stick" data-i18n="vb.stick">막대</button>
+        <button type="button" data-act="style" data-v="space" data-i18n="vb.space">공간 채움</button>
+        <button type="button" data-act="style" data-v="wire" data-i18n="vb.wire">선</button>
       </div>
-      <label class="tog"><input type="checkbox" id="showH" checked> 수소</label>
-      <label class="tog"><input type="checkbox" id="porb"> p 오비탈</label>
-      <label class="tog">라벨
+      <label class="tog"><input type="checkbox" id="showH" checked> <span data-i18n="vb.h">수소</span></label>
+      <label class="tog"><input type="checkbox" id="porb"> <span data-i18n="vb.porb">p 오비탈</span></label>
+      <label class="tog"><span data-i18n="vb.labels">라벨</span>
         <select id="labels">
-          <option value="none">없음</option>
-          <option value="el">원소</option>
-          <option value="hyb">혼성</option>
-          <option value="chain">이름 번호</option>
+          <option value="none" data-i18n="lab.none">없음</option>
+          <option value="el" data-i18n="lab.el">원소</option>
+          <option value="hyb" data-i18n="lab.hyb">혼성</option>
+          <option value="chain" data-i18n="lab.chain">이름 번호</option>
         </select>
       </label>
     </div>
     <div class="view">
-      <canvas id="cv" tabindex="0" aria-label="분자 3D 모형. 끌어서 돌리고, 휠로 확대해요. 화살표 키로도 돌릴 수 있어요."></canvas>
-      <div class="vtools" role="group" aria-label="보기 조절">
-        <button type="button" data-act="zoom" data-v="1" aria-label="확대">+</button>
-        <button type="button" data-act="zoom" data-v="-1" aria-label="축소">−</button>
-        <button type="button" data-act="zoom" data-v="0" aria-label="처음 각도로">↺</button>
+      <canvas id="cv" tabindex="0" aria-label="분자 3D 모형. 끌어서 돌리고, 휠로 확대해요. 화살표 키로도 돌릴 수 있어요." data-i18n-aria="view.aria"></canvas>
+      <div class="vtools" role="group" aria-label="보기 조절" data-i18n-aria="view.tools">
+        <button type="button" data-act="zoom" data-v="1" aria-label="확대" data-i18n-aria="view.zoomIn">+</button>
+        <button type="button" data-act="zoom" data-v="-1" aria-label="축소" data-i18n-aria="view.zoomOut">−</button>
+        <button type="button" data-act="zoom" data-v="0" aria-label="처음 각도로" data-i18n-aria="view.reset">↺</button>
       </div>
       <div class="vcap" id="vcap" hidden></div>
     </div>
@@ -72,11 +74,11 @@
     <div class="status" id="status" aria-live="polite"></div>
   </div>
 
-  <aside class="side" aria-label="분석과 학습">
-    <nav class="stabs" role="tablist" aria-label="오른쪽 칸">
-      <button type="button" role="tab" id="t-ana" data-tab="ana" aria-controls="p-ana">분석</button>
-      <button type="button" role="tab" id="t-lib" data-tab="lib" aria-controls="p-lib">22장 도감</button>
-      <button type="button" role="tab" id="t-iso" data-tab="iso" aria-controls="p-iso">이성질체 찾기</button>
+  <aside class="side" aria-label="분석과 학습" data-i18n-aria="side.aria">
+    <nav class="stabs" role="tablist" aria-label="오른쪽 칸" data-i18n-aria="side.tabs">
+      <button type="button" role="tab" id="t-ana" data-tab="ana" aria-controls="p-ana" data-i18n="tab.ana">분석</button>
+      <button type="button" role="tab" id="t-lib" data-tab="lib" aria-controls="p-lib" data-i18n="tab.lib">22장 도감</button>
+      <button type="button" role="tab" id="t-iso" data-tab="iso" aria-controls="p-iso" data-i18n="tab.iso">이성질체 찾기</button>
     </nav>
     <section class="spanel" id="p-ana" role="tabpanel" aria-labelledby="t-ana"></section>
     <section class="spanel" id="p-lib" role="tabpanel" aria-labelledby="t-lib"></section>
@@ -86,33 +88,33 @@
 
 <dialog id="saveDlg" aria-labelledby="saveTitle">
   <form method="dialog" class="dlg">
-    <h3 id="saveTitle">파일로 저장</h3>
-    <div class="seg wide" role="group" aria-label="파일 형식" id="fmtSeg">
-      <button type="button" data-fmt="gjf" aria-pressed="true">Gaussian 입력 (.gjf)</button>
+    <h3 id="saveTitle" data-i18n="save.title">파일로 저장</h3>
+    <div class="seg wide" role="group" aria-label="파일 형식" data-i18n-aria="save.fmt" id="fmtSeg">
+      <button type="button" data-fmt="gjf" aria-pressed="true" data-i18n="save.gjfBtn">Gaussian 입력 (.gjf)</button>
       <button type="button" data-fmt="xyz" aria-pressed="false">XYZ</button>
       <button type="button" data-fmt="mol" aria-pressed="false">MOL</button>
     </div>
     <div id="gjfOpts">
-      <label class="fld">계산 줄 (route)
+      <label class="fld"><span data-i18n="save.route">계산 줄 (route)</span>
         <select id="routePreset">
-          <option value="# opt freq b3lyp/6-31g(d)">구조 최적화 + 진동수 · B3LYP/6-31G(d)</option>
-          <option value="# opt b3lyp/6-31g(d)">구조 최적화 · B3LYP/6-31G(d)</option>
-          <option value="# sp hf/sto-3g">에너지 한 번 · HF/STO-3G (가벼움)</option>
-          <option value="# opt hf/3-21g">구조 최적화 · HF/3-21G</option>
-          <option value="# pop=full b3lyp/6-31g(d)">분자 오비탈 출력 · B3LYP/6-31G(d)</option>
+          <option value="# opt freq b3lyp/6-31g(d)" data-i18n="route.optfreq">구조 최적화 + 진동수 · B3LYP/6-31G(d)</option>
+          <option value="# opt b3lyp/6-31g(d)" data-i18n="route.opt">구조 최적화 · B3LYP/6-31G(d)</option>
+          <option value="# sp hf/sto-3g" data-i18n="route.sp">에너지 한 번 · HF/STO-3G (가벼움)</option>
+          <option value="# opt hf/3-21g" data-i18n="route.hf">구조 최적화 · HF/3-21G</option>
+          <option value="# pop=full b3lyp/6-31g(d)" data-i18n="route.pop">분자 오비탈 출력 · B3LYP/6-31G(d)</option>
         </select>
       </label>
-      <label class="fld"><span>직접 고치기</span><input type="text" id="route" spellcheck="false"></label>
+      <label class="fld"><span data-i18n="save.edit">직접 고치기</span><input type="text" id="route" spellcheck="false"></label>
       <div class="frow">
-        <label class="fld">전하 <input type="number" id="charge" step="1"></label>
-        <label class="fld">스핀 다중도 <input type="number" id="mult" min="1" step="1"></label>
+        <label class="fld"><span data-i18n="save.charge">전하</span> <input type="number" id="charge" step="1"></label>
+        <label class="fld"><span data-i18n="save.mult">스핀 다중도</span> <input type="number" id="mult" min="1" step="1"></label>
       </div>
     </div>
-    <label class="fld">파일 이름 <input type="text" id="fname" spellcheck="false"></label>
+    <label class="fld"><span data-i18n="save.fname">파일 이름</span> <input type="text" id="fname" spellcheck="false"></label>
     <p class="sub" id="saveNote"></p>
     <div class="dlgbtns">
-      <button type="submit" class="btn" value="cancel">취소</button>
-      <button type="button" class="btn primary" id="doSave">저장</button>
+      <button type="submit" class="btn" value="cancel" data-i18n="save.cancel">취소</button>
+      <button type="button" class="btn primary" id="doSave" data-i18n="save.save">저장</button>
     </div>
   </form>
 </dialog>

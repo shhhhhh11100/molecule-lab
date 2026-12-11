@@ -39,9 +39,10 @@ b { font-weight: 700; }
 .brand b { display: block; font-size: 18px; letter-spacing: -.01em; line-height: 1.25; }
 .brand span { display: block; font-size: 12.5px; opacity: .8; }
 .topacts { display: flex; gap: 6px; margin-left: auto; }
-.tbtn { appearance: none; border: 1px solid rgb(255 255 255 / .35); background: rgb(255 255 255 / .1); color: #fff; font: 600 14px var(--font); min-height: 38px; padding: 0 14px; border-radius: 9px; cursor: pointer; }
+.tbtn { appearance: none; border: 1px solid rgb(255 255 255 / .35); background: rgb(255 255 255 / .1); color: #fff; font: 600 14px var(--font); min-height: 38px; padding: 0 14px; border-radius: 9px; cursor: pointer; white-space: nowrap; }
 .tbtn:hover { background: rgb(255 255 255 / .2); }
 .tbtn:focus-visible { outline: 3px solid #ffd2e4; outline-offset: 1px; }
+.tbtn.lang { min-width: 84px; }
 
 /* ── 세 칸 ── */
 .layout { display: grid; grid-template-columns: 244px minmax(0, 1fr) 392px; grid-template-areas: "pal stage side"; height: calc(100vh - var(--top)); height: calc(100dvh - var(--top)); }
@@ -203,7 +204,8 @@ dialog::backdrop { background: rgb(10 20 25 / .45); }
   .top { padding: 8px 12px; gap: 8px; }
   .brand span { display: none; }
   .topacts { margin-left: 0; width: 100%; }
-  .tbtn { flex: 1; }
+  .tbtn { flex: 1; padding: 0 8px; }
+  .tbtn.lang { min-width: 0; }
   .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "pal" "side"; }
   .stage { height: auto; min-height: 0; }
   .view { flex: none; height: 56vh; min-height: 300px; }

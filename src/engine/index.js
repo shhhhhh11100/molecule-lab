@@ -5,6 +5,7 @@
    · 분석: 분자식, 혼성, σ/π, 고리, 작용기, 시스·트랜스, 이성질체 비교 키, 22장 규칙의 이름
    쓰는 법: import * as MOL from './engine/index.js'  →  MOL.fromSmiles('CCO') */
 export * from './vec.js';
+export * from './errors.js';
 export * from './elements.js';
 export * from './mol.js';
 export * from './rings.js';

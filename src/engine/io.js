@@ -1,6 +1,7 @@
 /* io.js — 파일: XYZ, MOL(V2000), Gaussian 입력(.gjf) 읽기·쓰기, 결합 추정 */
 import { dist } from './vec.js';
 import { EL } from './elements.js';
+import { engineError } from './errors.js';
 import { newMol, clone, addAtom, addBond, bondIndex, adj, isH, freeValence } from './mol.js';
 import { rings } from './rings.js';
 import { fillH } from './geom.js';
@@ -45,19 +46,19 @@ export function toXYZ(m, title) {
 }
 export function fromXYZ(text) {
   const L = text.split(/\r?\n/);
-  const n = parseInt(L[0], 10); if (!(n > 0)) throw new Error('XYZ 파일의 첫 줄에 원자 수가 없어요');
+  const n = parseInt(L[0], 10); if (!(n > 0)) throw engineError('XYZ 파일의 첫 줄에 원자 수가 없어요', 'xyzCount');
   const m = newMol();
   for (let i = 0; i < n; i++) {
-    const t = (L[2 + i] || '').trim().split(/\s+/); if (t.length < 4) throw new Error(`${i + 3}번째 줄을 읽을 수 없어요`);
+    const t = (L[2 + i] || '').trim().split(/\s+/); if (t.length < 4) throw engineError(`${i + 3}번째 줄을 읽을 수 없어요`, 'badLine', { line: i + 3 });
     const el = normEl(t[0]); addAtom(m, el, [+t[1], +t[2], +t[3]]);
   }
   return perceive(m);
 }
 export function normEl(s) {
-  s = String(s).replace(/[^A-Za-z]/g, ''); if (!s) throw new Error('원소 기호가 없어요');
+  s = String(s).replace(/[^A-Za-z]/g, ''); if (!s) throw engineError('원소 기호가 없어요', 'noSymbol');
   const e = s[0].toUpperCase() + (s[1] ? s[1].toLowerCase() : '');
   if (EL[e]) return e; if (EL[e[0]]) return e[0];
-  throw new Error(`${e}은(는) 지원하지 않는 원소예요`);
+  throw engineError(`${e}은(는) 지원하지 않는 원소예요`, 'unsupportedEl', { el: e });
 }
 export function kekule(m) {
   const k = clone(m), A = adj(k);
@@ -86,7 +87,7 @@ export function toMOL(m, title) {
 export function fromMOL(text) {
   const L = text.split(/\r?\n/);
   const c = L[3] || ''; const na = parseInt(c.slice(0, 3), 10), nb = parseInt(c.slice(3, 6), 10);
-  if (!(na > 0) || /V3000/.test(c)) throw new Error('MOL(V2000) 형식이 아니에요');
+  if (!(na > 0) || /V3000/.test(c)) throw engineError('MOL(V2000) 형식이 아니에요', 'notMol');
   const m = newMol();
   for (let i = 0; i < na; i++) { const s = L[4 + i]; addAtom(m, normEl(s.slice(31, 34).trim()), [+s.slice(0, 10), +s.slice(10, 20), +s.slice(20, 30)]); }
   for (let i = 0; i < nb; i++) { const s = L[4 + na + i]; const t = +s.slice(6, 9); addBond(m, +s.slice(0, 3) - 1, +s.slice(3, 6) - 1, t === 4 ? 1.5 : t >= 1 && t <= 3 ? t : 1); }
@@ -122,7 +123,7 @@ export function toGJF(m, o) {
 }
 export function fromGJF(text) {
   const L = text.split(/\r?\n/);
-  let i = L.findIndex(s => /^\s*#/.test(s)); if (i < 0) throw new Error('# 로 시작하는 계산 줄(route)이 없어요');
+  let i = L.findIndex(s => /^\s*#/.test(s)); if (i < 0) throw engineError('# 로 시작하는 계산 줄(route)이 없어요', 'noRoute');
   while (i < L.length && L[i].trim()) i++;          // route 끝
   i++; while (i < L.length && L[i].trim()) i++;      // 제목
   i++;
@@ -131,10 +132,10 @@ export function fromGJF(text) {
   while (i < L.length && L[i].trim()) {
     const t = L[i].trim().split(/[\s,]+/);
     const nums = t.slice(1).map(Number).filter(x => !isNaN(x));
-    if (nums.length < 3) throw new Error('Z-행렬 형식은 아직 읽을 수 없어요. 직교 좌표로 저장해 주세요');
+    if (nums.length < 3) throw engineError('Z-행렬 형식은 아직 읽을 수 없어요. 직교 좌표로 저장해 주세요', 'zmatrix');
     addAtom(m, normEl(t[0].split(/[-(]/)[0]), nums.slice(-3)); i++;
   }
-  if (!m.atoms.length) throw new Error('원자 좌표가 없어요');
+  if (!m.atoms.length) throw engineError('원자 좌표가 없어요', 'noCoords');
   perceive(m);
   const qTot = cm[0] || 0, qNow = m.atoms.reduce((s, a) => s + (a.q || 0), 0);
   void qTot; void qNow;

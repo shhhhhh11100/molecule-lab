@@ -1,14 +1,15 @@
 /* smiles.js — SMILES 읽기 */
 import { EL } from './elements.js';
+import { engineError } from './errors.js';
 import { newMol, addAtom, addBond, adj, freeValence } from './mol.js';
 
 export const ORG = ['Cl', 'Br', 'B', 'C', 'N', 'O', 'P', 'S', 'F', 'I'];
 export const AROM = 'cnosp';
 export function parseBracket(t) {
   const mm = t.match(/^(\d*)([A-Z][a-z]?|c|n|o|s|p)(@{0,2})(H\d*)?(\+\d*|-\d*|\++|-+)?(?::\d+)?$/);
-  if (!mm) throw new Error(`[${t}]를 읽을 수 없어요`);
+  if (!mm) throw engineError(`[${t}]를 읽을 수 없어요`, 'smiBracket', { t });
   const ar = /^[a-z]/.test(mm[2]), el = ar ? mm[2].toUpperCase() : mm[2];
-  if (!EL[el]) throw new Error(`${el}은(는) 지원하지 않는 원소예요`);
+  if (!EL[el]) throw engineError(`${el}은(는) 지원하지 않는 원소예요`, 'unsupportedEl', { el });
   let h = 0; if (mm[4]) h = mm[4].length > 1 ? +mm[4].slice(1) : 1;
   let q = 0; const c = mm[5];
   if (c) { const sg = c[0] === '+' ? 1 : -1; q = /\d/.test(c) ? sg * +c.slice(1) : sg * c.length; }
@@ -16,7 +17,7 @@ export function parseBracket(t) {
 }
 export function parseSmiles(str) {
   const s = String(str || '').trim();
-  if (!s) throw new Error('SMILES가 비어 있어요');
+  if (!s) throw engineError('SMILES가 비어 있어요', 'smiEmpty');
   const at = [], bd = [], dirb = [], stack = [], ringsOpen = {};
   let prev = null, bond = null, i = 0;
   const mk = (a, b, sym) => {
@@ -24,38 +25,38 @@ export function parseSmiles(str) {
     if (sym === '=') o = 2; else if (sym === '#') o = 3; else if (sym === ':') o = 1.5;
     else if (sym === '-' || sym === '/' || sym === '\\') o = 1;
     else o = at[a].ar && at[b].ar ? 1.5 : 1;
-    if (bd.some(x => (x.a === a && x.b === b) || (x.a === b && x.b === a))) throw new Error('같은 두 원자 사이에 결합이 두 번 있어요');
+    if (bd.some(x => (x.a === a && x.b === b) || (x.a === b && x.b === a))) throw engineError('같은 두 원자 사이에 결합이 두 번 있어요', 'smiDupBond');
     bd.push({ a, b, o });
     if (sym === '/' || sym === '\\') dirb.push({ from: a, to: b, c: sym });
   };
   while (i < s.length) {
     const ch = s[i];
-    if (ch === '(') { if (prev === null) throw new Error('괄호 앞에 원자가 없어요'); stack.push(prev); i++; continue; }
-    if (ch === ')') { if (!stack.length) throw new Error('괄호가 맞지 않아요'); prev = stack.pop(); i++; continue; }
+    if (ch === '(') { if (prev === null) throw engineError('괄호 앞에 원자가 없어요', 'smiParenStart'); stack.push(prev); i++; continue; }
+    if (ch === ')') { if (!stack.length) throw engineError('괄호가 맞지 않아요', 'smiParenMismatch'); prev = stack.pop(); i++; continue; }
     if ('-=#:/\\'.includes(ch)) { bond = ch; i++; continue; }
     if (ch === '.') { prev = null; bond = null; i++; continue; }
     if (/[0-9%]/.test(ch)) {
       let num; if (ch === '%') { num = s.substr(i + 1, 2); i += 3; } else { num = ch; i++; }
-      if (prev === null) throw new Error('고리 번호 앞에 원자가 없어요');
+      if (prev === null) throw engineError('고리 번호 앞에 원자가 없어요', 'smiRingStart');
       if (ringsOpen[num]) { const r = ringsOpen[num]; mk(r.a, prev, bond || r.bond); delete ringsOpen[num]; }
       else ringsOpen[num] = { a: prev, bond };
       bond = null; continue;
     }
     let a;
-    if (ch === '[') { const j = s.indexOf(']', i); if (j < 0) throw new Error('[ ]가 닫히지 않았어요'); a = parseBracket(s.slice(i + 1, j)); i = j + 1; }
+    if (ch === '[') { const j = s.indexOf(']', i); if (j < 0) throw engineError('[ ]가 닫히지 않았어요', 'smiBracketOpen'); a = parseBracket(s.slice(i + 1, j)); i = j + 1; }
     else {
       const sym = ORG.find(t => s.startsWith(t, i));
       if (sym) { a = { el: sym, ar: false, q: 0, h: null }; i += sym.length; }
       else if (AROM.includes(ch)) { a = { el: ch.toUpperCase(), ar: true, q: 0, h: null }; i++; }
-      else throw new Error(`SMILES에서 읽을 수 없는 글자: ${ch}`);
+      else throw engineError(`SMILES에서 읽을 수 없는 글자: ${ch}`, 'smiChar', { ch });
     }
-    if (!EL[a.el]) throw new Error(`${a.el}은(는) 지원하지 않는 원소예요`);
+    if (!EL[a.el]) throw engineError(`${a.el}은(는) 지원하지 않는 원소예요`, 'unsupportedEl', { el: a.el });
     at.push(a); const k = at.length - 1;
     if (prev !== null) mk(prev, k, bond);
     bond = null; prev = k;
   }
-  if (Object.keys(ringsOpen).length) throw new Error('고리 번호가 닫히지 않았어요');
-  if (stack.length) throw new Error('괄호가 닫히지 않았어요');
+  if (Object.keys(ringsOpen).length) throw engineError('고리 번호가 닫히지 않았어요', 'smiRingOpen');
+  if (stack.length) throw engineError('괄호가 닫히지 않았어요', 'smiParenOpen');
   const m = newMol();
   at.forEach(a => addAtom(m, a.el, null, a.q));
   bd.forEach(b => addBond(m, b.a, b.b, b.o));

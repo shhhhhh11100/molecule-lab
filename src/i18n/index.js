@@ -10,6 +10,8 @@ import { en } from './en.js';
 
 export const TABLES = { ko, en };
 export const LANGS = ['ko', 'en'];
+// 언어 이름은 그 언어로 적는다 (언어 버튼에 쓴다)
+export const LANG_NAMES = { ko: '한국어', en: 'English' };
 const KEY = 'mlab.lang';
 let cur = 'ko';
 const subs = new Set();
@@ -18,7 +20,7 @@ export const lang = () => cur;
 
 // 받침이 있는가: 한글은 마지막 글자, 숫자·영문은 읽는 소리(1 일, 3 삼, 6 육 … / l·m·n)로 본다
 export function hasBatchim(w) {
-  const c = String(w).replace(/<[^>]*>/g, '').replace(/[)\]\s'’"]+$/, '').slice(-1), code = c.charCodeAt(0) - 0xac00;
+  const c = String(w).replace(/<[^>]*>/g, '').replace(/[)\s]+$/, '').slice(-1), code = c.charCodeAt(0) - 0xac00;
   return code >= 0 && code <= 11171 ? code % 28 !== 0 : /[0-9lmnLMN]$/.test(c) && !/[2459]$/.test(c);
 }
 // josa('뷰테인', '이에요', '예요') → '이에요'
