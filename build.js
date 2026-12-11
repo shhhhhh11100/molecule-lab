@@ -33,13 +33,20 @@ function notices(metas) {
   });
 }
 
+// 계산 작업자 번들: 본 번들 안에 문자열로 들어가 Blob URL로 뜬다 (src/worker/client.js)
+export async function buildWorker() {
+  const r = await esbuild.build({ ...common, entryPoints: ['src/worker/entry.js'] });
+  return { js: lf(r.outputFiles[0].text).trim(), meta: r.metafile };
+}
+
 export async function build() {
-  const app = await esbuild.build({ ...common, entryPoints: ['src/app/main.js'] });
+  const worker = await buildWorker();
+  const app = await esbuild.build({ ...common, entryPoints: ['src/app/main.js'], define: { __WORKER_SRC__: JSON.stringify(worker.js) } });
   const js = lf(app.outputFiles[0].text).trim();
   const css = read('src/style.css').trim();
   if (/<\/script|<!--/i.test(js)) throw new Error('JS 안에 </script 나 <!-- 가 있어요');
   if (/<\/style/i.test(css)) throw new Error('CSS 안에 </style 가 있어요');
-  const libs = notices([app.metafile]);
+  const libs = notices([app.metafile, worker.meta]);
   const notice = ['<!--',
     '  분자 실험실 (Molecule Lab) · MIT License · https://github.com/shhhhhh11100/molecule-lab',
     '  이 파일은 빌드 결과물입니다. 원본은 저장소의 src/ 에 있어요.',

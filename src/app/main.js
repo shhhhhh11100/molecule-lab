@@ -2,6 +2,7 @@
 import * as MOL from '../engine/index.js';
 import * as R3 from '../render/index.js';
 import { LIB, CHAL } from '../data/library.js';
+import { createCompute } from '../worker/client.js';
 const DATA = { LIB, CHAL };
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -511,4 +512,6 @@ loadMol(MOL.fromSmiles('C/C=C\\C'), { lib: { g: start, i: DATA.LIB[start].items.
 S.hist = [];
 refresh(true);
 toolHint();
-window.MLAB = { S, V, MOL, R3, refresh };   // 콘솔에서 살펴보기용
+// 계산 작업자 (M0: 뼈대만. 무거운 계산이 생기면 여기로 보낸다)
+const compute = createCompute();
+window.MLAB = { S, V, MOL, R3, compute, refresh };   // 콘솔에서 살펴보기용
