@@ -13,7 +13,7 @@ import {
   HemisphereLight, DirectionalLight, Matrix4, Vector3, Vector2, Quaternion, Color, DynamicDrawUsage, NoToneMapping,
 } from 'three';
 import { add, sub, mul, dot, cross, norm, len, rings, hyb, adj } from '../engine/index.js';
-import { COL, LOBE } from './colors.js';
+import { colorFor, LOBE } from './colors.js';
 import { TH, refreshTheme } from './theme.js';
 import { pOrbitals } from './porb.js';
 import { buildScene, atomRadius, BOND_R, MULTI_D } from './scene.js';
@@ -63,7 +63,7 @@ function lobeGeometry() {
 const ALL = new Set();
 const _m = new Matrix4(), _q = new Quaternion(), _p = new Vector3(), _s = new Vector3(), _d = new Vector3(), _Y = new Vector3(0, 1, 0), _one = new Vector3(1, 1, 1), _c = new Color();
 const colorCache = new Map();
-const colorOf = el => { let c = colorCache.get(el); if (!c) { c = new Color(COL[el] || '#999999'); colorCache.set(el, c); } return c; };
+const colorOf = el => { let c = colorCache.get(el); if (!c) { c = new Color(colorFor(el)); colorCache.set(el, c); } return c; };
 
 export class Viewer {
   constructor(cv, opt) {

@@ -1,4 +1,4 @@
-/* app/main.js — 화면: 조립 도구, 3D 무대, 분석·22장 도감·이성질체 찾기, 파일
+/* app/main.js — 화면: 조립 도구, 3D 무대, 분석·22장 도감·이성질체 찾기·계산 결과(results.js), 파일
    화면 글자는 모두 i18n 표(src/i18n/ko.js·en.js)에서 t('키')로 꺼낸다. 이 파일에 한국어 문자열을 두지 않는다
    (test/i18n.test.js가 검사). 언어를 바꾸면 rerender()가 화면을 다시 그린다.
    엔진이 주는 문장(조립 실패·이름 실패·SMILES/파일 오류)은 engText()가 code로 번역한다. */
@@ -6,6 +6,7 @@ import * as MOL from '../engine/index.js';
 import * as R3 from '../render/index.js';
 import { LIB, CHAL } from '../data/library.js';
 import { createCompute } from '../worker/client.js';
+import { createResults } from './results.js';
 import { t, has, lang, initLang, setLang, onLang, LANGS, LANG_NAMES } from '../i18n/index.js';
 const DATA = { LIB, CHAL };
 const $ = s => document.querySelector(s);
@@ -57,6 +58,7 @@ const S = {
   tool: 'select', el: 'C', frag: null,
   sel: -1, selBond: -1, rotBond: -1, measure: [], hl: new Set(), hlKey: null,
   tab: 'ana', lib: null, chal: null, verdict: null, reveal: false,
+  res: null, resMol: null,   // 계산 결과(qc/index.js 모양)와 그 대표 구조로 만든 분자
   found: (() => { try { return JSON.parse(localStorage.getItem('mlab.found') || '{}'); } catch (e) { return {}; } })(),
 };
 const saveFound = () => { try { localStorage.setItem('mlab.found', JSON.stringify(S.found)); } catch (e) { /* 저장 못 해도 괜찮다 */ } };
@@ -154,7 +156,7 @@ function onCanvas(hit) {
 
 /* ---------- 왼쪽 도구 ---------- */
 function renderPal() {
-  const dot = el => `<i class="dot" style="background:${R3.COL[el] || '#888'}"></i>`;
+  const dot = el => `<i class="dot" style="background:${R3.colorFor(el)}"></i>`;
   const old = $('#smiIn'), typed = old ? old.value : '';
   $('#pal').innerHTML = `
     <h2>${t('pal.tools')}</h2>
@@ -378,8 +380,8 @@ function renderRotbar() {
 /* ---------- 오른쪽 칸 전체 ---------- */
 function renderSide() {
   document.querySelectorAll('.stabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab)));
-  ['ana', 'lib', 'iso'].forEach(k => { $('#p-' + k).hidden = S.tab !== k; });
-  if (S.tab === 'ana') renderAna(); else if (S.tab === 'lib') renderLib(); else renderIso();
+  ['ana', 'lib', 'iso', 'res'].forEach(k => { $('#p-' + k).hidden = S.tab !== k; });
+  if (S.tab === 'ana') renderAna(); else if (S.tab === 'lib') renderLib(); else if (S.tab === 'iso') renderIso(); else RES.render();
 }
 function syncViewer() {
   V.sel = new Set(S.sel >= 0 ? [S.sel] : []); V.selBond = S.tool === 'rotate' ? S.rotBond : S.selBond; V.measure = S.measure.slice(); V.hl = S.hl;
@@ -440,7 +442,9 @@ let saveFmt = 'gjf';
 function openSave() {
   if (!S.m.atoms.length) { toast(t('toast.nothingSave')); return; }
   const q = S.m.atoms.reduce((s, a) => s + (a.q || 0), 0);
-  $('#charge').value = q; $('#mult').value = MOL.electrons(S.m) % 2 ? 2 : 1;
+  // 계산 결과의 구조면 그 계산의 전하·다중도를 쓴다(이온·라디칼)
+  const rq = RES.live() && S.res.charge != null ? S.res : null;
+  $('#charge').value = rq ? rq.charge : q; $('#mult').value = rq && rq.mult ? rq.mult : MOL.electrons(S.m) % 2 ? 2 : 1;
   $('#route').value = $('#routePreset').value; $('#fname').value = baseName();
   syncSaveFmt(); $('#saveDlg').showModal();
 }
@@ -456,22 +460,17 @@ function doSave() {
   else download(name + '.mol', MOL.toMOL(S.m, title));
   $('#saveDlg').close(); toast(t('toast.saved', { file: `${name}.${saveFmt}` }));
 }
-function openFile(file) {
-  const rd = new FileReader();
-  rd.onload = () => {
-    try {
-      const tx = String(rd.result), ext = (file.name.split('.').pop() || '').toLowerCase();
-      let m;
-      if (ext === 'xyz') m = MOL.fromXYZ(tx);
-      else if (ext === 'mol' || ext === 'sdf') m = MOL.fromMOL(tx);
-      else if (ext === 'gjf' || ext === 'com') m = MOL.fromGJF(tx);
-      else if (/^\s*\d+\s*$/.test(tx.split(/\r?\n/)[0])) m = MOL.fromXYZ(tx);
-      else m = MOL.fromGJF(tx);
-      loadMol(m); const n = m.atoms.length; status(() => t('st.opened', { file: esc(file.name), n }), 'good');
-    } catch (e) { status(() => t('st.openErr', { msg: esc(engText(e)) }), 'warn'); }
-  };
-  rd.readAsText(file);
+// v1 구조 파일(XYZ 하나, MOL, Gaussian 입력). 계산 결과 파일은 results.js가 내용으로 알아보고 먼저 가져간다
+function readV1(name, tx) {
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  if (ext === 'xyz') return MOL.fromXYZ(tx);
+  if (ext === 'mol' || ext === 'sdf') return MOL.fromMOL(tx);
+  if (ext === 'gjf' || ext === 'com') return MOL.fromGJF(tx);
+  if (/^\s*\d+\s*$/.test(tx.split(/\r?\n/)[0])) return MOL.fromXYZ(tx);
+  if (/V2000/.test(tx.split(/\r?\n/)[3] || '')) return MOL.fromMOL(tx);
+  return MOL.fromGJF(tx);
 }
+const RES = createResults({ S, V, MOL, $, esc, fmt, status, toast, engText, loadMol, renderSide, syncViewer, readV1 });
 
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click', e => {
@@ -512,6 +511,7 @@ document.addEventListener('click', e => {
     case 'save': openSave(); break;
     case 'png': if (!S.m.atoms.length) toast(t('toast.nothingDraw')); else V.toPNG(blob => { if (blob) download(baseName() + '.png', blob); else toast(t('toast.noPng')); }); break;
     case 'lang': setLang(v); break;
+    default: RES.act(b.dataset.act, b);
   }
 });
 document.addEventListener('submit', e => {
@@ -531,7 +531,7 @@ $('#rotbar').addEventListener('change', e => { if (e.target.id === 'rot') { S.an
 $('#showH').addEventListener('change', e => { V.showH = e.target.checked; V.draw(); });
 $('#porb').addEventListener('change', e => { V.porb = e.target.checked; V.porbCache = null; V.draw(); if (V.porb) status(() => t('st.porb')); });
 $('#labels').addEventListener('change', e => { V.labels = e.target.value; syncViewer(); });
-$('#file').addEventListener('change', e => { const f = e.target.files[0]; if (f) openFile(f); e.target.value = ''; });
+$('#file').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) RES.openFiles(fs); });
 document.querySelectorAll('#fmtSeg button').forEach(b => b.addEventListener('click', () => { saveFmt = b.dataset.fmt; syncSaveFmt(); }));
 $('#routePreset').addEventListener('change', e => { $('#route').value = e.target.value; });
 $('#doSave').addEventListener('click', doSave);
@@ -544,7 +544,7 @@ document.addEventListener('keydown', e => {
 });
 const viewDrop = $('.view');
 viewDrop.addEventListener('dragover', e => { e.preventDefault(); });
-viewDrop.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
+viewDrop.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) RES.openFiles(e.dataTransfer.files); });
 if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => R3.redrawAll());
 
 /* ---------- 시작 ---------- */
@@ -560,4 +560,4 @@ refresh(true);
 toolHint();
 // 계산 작업자 (M0: 뼈대만. 무거운 계산이 생기면 여기로 보낸다)
 const compute = createCompute();
-window.MLAB = { S, V, MOL, R3, compute, refresh, i18n: { t, lang, setLang } };   // 콘솔에서 살펴보기용
+window.MLAB = { S, V, MOL, R3, compute, refresh, RES, i18n: { t, lang, setLang } };   // 콘솔에서 살펴보기용

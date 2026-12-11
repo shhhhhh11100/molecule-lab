@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <!--@NOTICE-->
 <title>분자 실험실</title>
-<meta name="description" content="유기 분자를 3D로 조립하고 혼성, 결합각, σ·π 결합, 작용기, 시스·트랜스 이성질체, IUPAC 이름을 확인하는 브라우저 분자 모형 도구. 일반화학 22장(유기 분자) 학습용. XYZ·MOL·Gaussian 입력(.gjf) 파일을 읽고 씁니다.">
+<meta name="description" content="유기 분자를 3D로 조립하고 혼성, 결합각, σ·π 결합, 작용기, 시스·트랜스 이성질체, IUPAC 이름을 확인하는 브라우저 분자 모형 도구. 일반화학 22장(유기 분자) 학습용. XYZ·MOL·Gaussian 입력(.gjf) 파일을 읽고 쓰며, Gaussian·ORCA·xtb·Molden 계산 결과(최적화, 진동·IR, 분자 오비탈, 전자 밀도·ESP, 전하, 쌍극자)를 읽어 보여 줍니다.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 /*@CSS*/
@@ -26,7 +26,7 @@
     <button type="button" class="tbtn" data-act="save" data-i18n="top.save">저장</button>
     <button type="button" class="tbtn" data-act="png" data-i18n="top.png">그림 저장</button>
     <button type="button" class="tbtn lang" data-act="lang" data-v="en" lang="en" title="영어로 보기" data-i18n-title="top.langTitle">English</button>
-    <input type="file" id="file" accept=".xyz,.mol,.sdf,.gjf,.com,.txt" hidden>
+    <input type="file" id="file" multiple hidden>
   </div>
 </header>
 
@@ -79,10 +79,12 @@
       <button type="button" role="tab" id="t-ana" data-tab="ana" aria-controls="p-ana" data-i18n="tab.ana">분석</button>
       <button type="button" role="tab" id="t-lib" data-tab="lib" aria-controls="p-lib" data-i18n="tab.lib">22장 도감</button>
       <button type="button" role="tab" id="t-iso" data-tab="iso" aria-controls="p-iso" data-i18n="tab.iso">이성질체 찾기</button>
+      <button type="button" role="tab" id="t-res" data-tab="res" aria-controls="p-res" data-i18n="tab.res">계산 결과</button>
     </nav>
     <section class="spanel" id="p-ana" role="tabpanel" aria-labelledby="t-ana"></section>
     <section class="spanel" id="p-lib" role="tabpanel" aria-labelledby="t-lib"></section>
     <section class="spanel" id="p-iso" role="tabpanel" aria-labelledby="t-iso"></section>
+    <section class="spanel" id="p-res" role="tabpanel" aria-labelledby="t-res"></section>
   </aside>
 </main>
 

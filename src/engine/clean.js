@@ -1,6 +1,8 @@
 /* clean.js — 구조 정리: 결합 길이·결합각(1-3 거리)·이중 결합 평면·겹침을 맞추는 간단한 역장 */
 import { DEG, dihedral } from './vec.js';
 import { EL, bondLen } from './elements.js';
+import { PT } from './ptable.js';
+const vdw = el => (EL[el] ? EL[el].rv : PT[el] ? PT[el].rv : 1.6);
 import { adj, hyb } from './mol.js';
 import { TET } from './geom.js';
 
@@ -34,7 +36,7 @@ export function clean(m, opt) {
   const R = [];
   for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
     if (near.has(key(i, j))) continue;
-    const ri = EL[m.atoms[i].el] ? EL[m.atoms[i].el].rv : 1.6, rj = EL[m.atoms[j].el] ? EL[m.atoms[j].el].rv : 1.6;
+    const ri = vdw(m.atoms[i].el), rj = vdw(m.atoms[j].el);
     R.push([i, j, 0.75 * (ri + rj)]);
   }
   let P = m.atoms.map(a => a.p.slice());

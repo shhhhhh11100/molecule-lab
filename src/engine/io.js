@@ -1,19 +1,22 @@
 /* io.js — 파일: XYZ, MOL(V2000), Gaussian 입력(.gjf) 읽기·쓰기, 결합 추정 */
 import { dist } from './vec.js';
 import { EL } from './elements.js';
+import { PT } from './ptable.js';
 import { engineError } from './errors.js';
 import { newMol, clone, addAtom, addBond, bondIndex, adj, isH, freeValence } from './mol.js';
 import { rings } from './rings.js';
 import { fillH } from './geom.js';
 import { clean } from './clean.js';
 
+// 공유 반지름: EL(10원소, v1 값)이 먼저, 그 밖은 주기율표(Cordero 2008)
+const rcov = el => (EL[el] ? EL[el].rc : PT[el] ? PT[el].rc : 0.8);
 export function perceive(m) {
   const N = m.atoms.length;
   m.bonds = []; m.atoms.forEach(a => { a.q = 0; });
   for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
     const a = m.atoms[i], b = m.atoms[j];
     if (a.el === 'H' && b.el === 'H') continue;
-    const d = dist(a.p, b.p), r = (EL[a.el] ? EL[a.el].rc : 0.8) + (EL[b.el] ? EL[b.el].rc : 0.8);
+    const d = dist(a.p, b.p), r = rcov(a.el) + rcov(b.el);
     if (d > 0.4 && d < r * 1.18) addBond(m, i, j, 1);
   }
   let A = adj(m);
@@ -57,7 +60,7 @@ export function fromXYZ(text) {
 export function normEl(s) {
   s = String(s).replace(/[^A-Za-z]/g, ''); if (!s) throw engineError('원소 기호가 없어요', 'noSymbol');
   const e = s[0].toUpperCase() + (s[1] ? s[1].toLowerCase() : '');
-  if (EL[e]) return e; if (EL[e[0]]) return e[0];
+  if (EL[e] || PT[e]) return e; if (EL[e[0]]) return e[0];
   throw engineError(`${e}은(는) 지원하지 않는 원소예요`, 'unsupportedEl', { el: e });
 }
 export function kekule(m) {
@@ -108,7 +111,7 @@ export function aromatize(m) {
   mark.forEach(r => r.forEach((x, t) => { m.bonds[bondIndex(m, x, r[(t + 1) % 6])].o = 1.5; }));
   return m;
 }
-export function electrons(m) { return m.atoms.reduce((s, a) => s + (EL[a.el] ? EL[a.el].z : 0), 0) - m.atoms.reduce((s, a) => s + (a.q || 0), 0); }
+export function electrons(m) { return m.atoms.reduce((s, a) => s + (EL[a.el] ? EL[a.el].z : PT[a.el] ? PT[a.el].z : 0), 0) - m.atoms.reduce((s, a) => s + (a.q || 0), 0); }
 export function toGJF(m, o) {
   o = o || {};
   const q = o.charge != null ? o.charge : m.atoms.reduce((s, a) => s + (a.q || 0), 0);

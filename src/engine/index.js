@@ -18,3 +18,4 @@ export * from './edit.js';
 export * from './name.js';
 export * from './analyze.js';
 export * from './io.js';
+export * from './ptable.js';

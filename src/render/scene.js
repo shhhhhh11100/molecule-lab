@@ -4,7 +4,7 @@
    · lobes: p 오비탈 로브 { p, dir, sign }
    · viewDep: 보는 방향에 따라 다시 계산해야 하는 결합(삼중 결합, 기준 원자가 없는 이중 결합)이 있는가
    v1(Canvas 2D)과 같은 규칙: 이중 결합은 치환기 평면 안에 나란히, 방향족은 고리 안쪽에 점선, 삼중 결합은 화면을 보게 */
-import { add, sub, mul, dot, cross, norm, len, dist, adj, rings, EL } from '../engine/index.js';
+import { add, sub, mul, dot, cross, norm, len, dist, adj, rings, EL, PT } from '../engine/index.js';
 import { BALL } from './colors.js';
 
 export const STYLES = ['ball', 'stick', 'space', 'wire'];
@@ -14,10 +14,10 @@ export const BOND_R = { ball: [0.12, 0.075], stick: [0.16, 0.08], wire: [0.03, 0
 export const MULTI_D = { ball: 0.15, stick: 0.2, wire: 0.1 };
 
 export function atomRadius(style, el) {
-  if (style === 'space') return EL[el] ? EL[el].rv * 0.92 : 1.6;
+  if (style === 'space') return EL[el] ? EL[el].rv * 0.92 : PT[el] ? PT[el].rv * 0.92 : 1.6;
   if (style === 'stick') return 0.16;
   if (style === 'wire') return 0.07;
-  return BALL[el] || 0.4;
+  return BALL[el] || (PT[el] ? Math.min(0.6, 0.18 + 0.2 * PT[el].rc) : 0.4);
 }
 
 function ringCenter(m, rs, a, b) {

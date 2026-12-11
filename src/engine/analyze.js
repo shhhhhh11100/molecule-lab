@@ -1,6 +1,7 @@
 /* analyze.js — 분석: 분자식, 작용기, 혼성·σ/π·고리 요약, 고른 원자 정보 */
 import { sub, dist, angle } from './vec.js';
 import { EL, HALO, IDEAL } from './elements.js';
+import { PT } from './ptable.js';
 import { adj, isH, hCount, heavyNbrs, hyb, components } from './mol.js';
 import { rings } from './rings.js';
 import { wl, doubleStereo, canonKey, ringShape } from './canon.js';
@@ -10,7 +11,7 @@ export const SUBS = '₀₁₂₃₄₅₆₇₈₉';
 export const subN = n => String(n).split('').map(d => SUBS[+d]).join('');
 export function formula(m) {
   const c = {}; let mass = 0, q = 0;
-  m.atoms.forEach(a => { c[a.el] = (c[a.el] || 0) + 1; mass += EL[a.el] ? EL[a.el].m : 0; q += a.q || 0; });
+  m.atoms.forEach(a => { c[a.el] = (c[a.el] || 0) + 1; mass += EL[a.el] ? EL[a.el].m : PT[a.el] ? PT[a.el].m : 0; q += a.q || 0; });
   const keys = Object.keys(c).sort();
   const order = c.C ? ['C', ...(c.H ? ['H'] : []), ...keys.filter(k => k !== 'C' && k !== 'H')] : keys;
   const text = order.map(k => k + (c[k] > 1 ? subN(c[k]) : '')).join('');

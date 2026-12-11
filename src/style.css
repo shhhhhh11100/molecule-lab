@@ -173,6 +173,13 @@ select { min-height: 38px; padding: 0 8px; border: 1px solid var(--line); border
 .verdict.no { background: var(--no); color: var(--no-ink); }
 .verdict.info { background: var(--co-weak); color: var(--co); }
 
+/* 계산 결과 */
+.kv.res { grid-template-columns: 100px minmax(0, 1fr); }
+.kv.res dd { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.warns { margin: 8px 0 0; padding: 0 0 0 18px; color: var(--no-ink); font-size: 13.5px; }
+.warns li { margin: 2px 0; }
+.card .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+
 /* 저장 창 */
 dialog { border: 1px solid var(--line); border-radius: 14px; padding: 0; background: var(--panel); color: var(--ink); width: min(480px, 94vw); box-shadow: 0 18px 50px rgb(0 0 0 / .3); }
 dialog::backdrop { background: rgb(10 20 25 / .45); }
