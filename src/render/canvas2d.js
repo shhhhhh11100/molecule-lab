@@ -1,6 +1,5 @@
-/* render.js — Canvas 3D 분자 보기: 공-막대·막대·공간 채움·선, p 오비탈, 측정, 고르기 */
-const R3 = (() => {
-'use strict';
+/* render/canvas2d.js — Canvas 3D 분자 보기: 공-막대·막대·공간 채움·선, p 오비탈, 측정, 고르기 */
+import * as MOL from '../engine/index.js';
 const { add, sub, mul, dot, cross, norm, len } = MOL;
 const mm = (A, B) => A.map(r => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
 const mv = (A, v) => [A[0][0] * v[0] + A[0][1] * v[1] + A[0][2] * v[2], A[1][0] * v[0] + A[1][1] * v[1] + A[1][2] * v[2], A[2][0] * v[0] + A[2][1] * v[1] + A[2][2] * v[2]];
@@ -358,5 +357,4 @@ class Viewer {
   }
 }
 function redrawAll() { refreshTheme(); ALL.forEach(v => v.draw()); }
-return { Viewer, refreshTheme, redrawAll, COL, pOrbitals };
-})();
+export { Viewer, refreshTheme, redrawAll, COL, pOrbitals };

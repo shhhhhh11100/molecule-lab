@@ -1,9 +1,7 @@
-/* data.js — 22장 분자 도감과 이성질체 찾기 문제
+/* data/library.js — 22장 분자 도감과 이성질체 찾기 문제
    도감 항목: s = SMILES, n = 이름(엔진이 만든 이름과 같아야 함, test.js가 검사), x = 한 줄 설명
    bp = 끓는점(°C, 참고값), boat = 보트형으로 만들기, nm = 이름 검사를 건너뛸 때 직접 붙인 이름 */
-const DATA = (() => {
-'use strict';
-const LIB = [
+export const LIB = [
   { sec: '22.1', t: '알케인 (CₙH₂ₙ₊₂)', note: '단일 결합만 있는 포화 탄화수소예요. 탄소는 모두 sp³ 혼성, 결합각은 109.5°인 사면체예요. 무극성이라 물에 녹지 않고, 분산력 때문에 분자량이 클수록 끓는점이 높아요.', items: [
     { s: 'C', n: '메테인', bp: -162, x: '가장 간단한 알케인. sp³ 탄소 하나에 H 네 개가 사면체로 붙어요.' },
     { s: 'CC', n: '에테인', bp: -89, x: 'C–C 단일 결합은 자유롭게 돌 수 있어요. ‘결합 회전’ 도구로 돌려 보세요.' },
@@ -111,7 +109,7 @@ const LIB = [
     { s: 'CCC(C)N', n: '2-아미노뷰테인', x: 'N에 탄소가 1개라 일차 아민. 같은 모양의 2-뷰탄올은 이차 알코올이에요.' },
   ] },
 ];
-const CHAL = [
+export const CHAL = [
   { id: 'C4H10', f: 'C4H10', t: 'C₄H₁₀ 구조 이성질체', hint: '사슬 4개, 그리고 가지 하나.', ans: ['CCCC', 'CC(C)C'] },
   { id: 'C5H12', f: 'C5H12', t: 'C₅H₁₂ 구조 이성질체 (예제 22.1)', hint: '가장 긴 사슬이 5, 4, 3인 경우를 차례로 생각해요.', ans: ['CCCCC', 'CC(C)CC', 'CC(C)(C)C'] },
   { id: 'C6H14', f: 'C6H14', t: 'C₆H₁₄ 구조 이성질체 (예제 22.2)', hint: '돌리거나 뒤집은 같은 분자를 두 번 세지 않게 조심해요.', ans: ['CCCCCC', 'CC(C)CCC', 'CCC(C)CC', 'CC(C)C(C)C', 'CC(C)(C)CC'] },
@@ -122,6 +120,3 @@ const CHAL = [
   { id: 'C2H4Cl2', f: 'C2H4Cl2', t: 'C₂H₄Cl₂ 이성질체', hint: 'Cl 두 개가 같은 탄소에, 또는 다른 탄소에.', ans: ['ClCCCl', 'CC(Cl)Cl'] },
   { id: 'C8H10', f: 'C8H10', t: '벤젠 고리를 가진 C₈H₁₀ (o·m·p)', hint: '에틸 하나, 또는 메틸 두 개를 o·m·p 자리에.', ans: ['CCc1ccccc1', 'Cc1ccccc1C', 'Cc1cccc(C)c1', 'Cc1ccc(C)cc1'], need: 'benzene' },
 ];
-return { LIB, CHAL };
-})();
-if (typeof module !== 'undefined') module.exports = DATA;

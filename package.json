@@ -1,0 +1,26 @@
+{
+  "name": "molecule-lab",
+  "version": "2.0.0-m0",
+  "private": true,
+  "description": "브라우저에서 분자를 조립하고 3D로 보는 학습 도구 (Molecule Lab)",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shhhhhh11100/molecule-lab.git"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node test.js && node test/run.js",
+    "build": "node build.js",
+    "check": "node build.js --check"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

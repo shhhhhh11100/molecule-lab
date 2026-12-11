@@ -1,16 +1,72 @@
-// build.js — shell.html에 style.css와 engine.js·data.js·render.js·app.js를 끼워 넣어 한 파일로 만든다
+// build.js — src/를 esbuild로 묶어 오프라인에서 동작하는 HTML 파일 하나를 만든다
 //   node build.js              → index.html
 //   node build.js 경로.html    → 그 경로에 만든다
-const fs = require('fs'), path = require('path');
-const dir = __dirname;
-const out = process.argv[2] || path.join(dir, 'index.html');
-const read = f => fs.readFileSync(path.join(dir, f), 'utf8');
-const css = read('style.css');
-const js = ['engine.js', 'data.js', 'render.js', 'app.js'].map(f => `/* ===== ${f} ===== */\n` + read(f)).join('\n');
-if (/<\/script/i.test(js)) throw new Error('JS 안에 </script 가 있어요');
-if (/<\/style/i.test(css)) throw new Error('CSS 안에 </style 가 있어요');
-let html = read('shell.html');
-if (!html.includes('/*@CSS*/') || !html.includes('/*@JS*/')) throw new Error('자리표시가 없어요');
-html = html.replace('/*@CSS*/', () => css).replace('/*@JS*/', () => js);
-fs.writeFileSync(out, html, 'utf8');
-console.log('wrote', out, (Buffer.byteLength(html) / 1024).toFixed(1) + ' KB');
+//   node build.js --check      → 커밋된 index.html이 지금 소스로 만든 결과와 같은지만 검사한다 (CI)
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as esbuild from 'esbuild';
+
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const lf = s => s.replace(/\r\n?/g, '\n');
+const read = f => lf(fs.readFileSync(path.join(dir, f), 'utf8'));
+
+// esbuild 공통 설정: 결과는 메모리로 받고, 같은 입력이면 어느 OS에서든 같은 바이트가 나오게 한다
+const common = {
+  bundle: true, write: false, format: 'iife', target: 'es2022', charset: 'utf8',
+  minify: true, legalComments: 'none', absWorkingDir: dir, logLevel: 'warning', metafile: true,
+};
+
+// 묶인 npm 패키지의 라이선스 고지 (three.js 등). metafile에서 실제로 들어간 패키지만 고른다
+function notices(metas) {
+  const pk = new Set();
+  for (const meta of metas) for (const f of Object.keys(meta.inputs)) {
+    const m = f.replace(/\\/g, '/').match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)\//);
+    if (m) pk.add(m[1]);
+  }
+  return [...pk].sort().map(name => {
+    const base = path.join(dir, 'node_modules', name);
+    const pj = JSON.parse(fs.readFileSync(path.join(base, 'package.json'), 'utf8'));
+    const lic = ['LICENSE', 'LICENSE.md', 'LICENSE.txt'].map(f => path.join(base, f)).find(f => fs.existsSync(f));
+    if (!lic) throw new Error(`${name}의 LICENSE 파일을 찾을 수 없어요`);
+    return { name, version: pj.version, license: pj.license, text: lf(fs.readFileSync(lic, 'utf8')).trim() };
+  });
+}
+
+export async function build() {
+  const app = await esbuild.build({ ...common, entryPoints: ['src/app/main.js'] });
+  const js = lf(app.outputFiles[0].text).trim();
+  const css = read('src/style.css').trim();
+  if (/<\/script|<!--/i.test(js)) throw new Error('JS 안에 </script 나 <!-- 가 있어요');
+  if (/<\/style/i.test(css)) throw new Error('CSS 안에 </style 가 있어요');
+  const libs = notices([app.metafile]);
+  const notice = ['<!--',
+    '  분자 실험실 (Molecule Lab) · MIT License · https://github.com/shhhhhh11100/molecule-lab',
+    '  이 파일은 빌드 결과물입니다. 원본은 저장소의 src/ 에 있어요.',
+    ...libs.flatMap(l => ['', `  이 파일에는 ${l.name} ${l.version} (${l.license})이 들어 있습니다:`, '', ...l.text.split('\n').map(s => s ? '  ' + s : '')]),
+    '-->'].join('\n');
+  if (notice.slice(4, -3).includes('--')) throw new Error('라이선스 고지에 -- 가 있어 HTML 주석에 넣을 수 없어요');
+  let html = read('src/shell.html');
+  for (const k of ['<!--@NOTICE-->', '/*@CSS*/', '/*@JS*/']) if (!html.includes(k)) throw new Error(`shell.html에 ${k} 자리표시가 없어요`);
+  html = html.replace('<!--@NOTICE-->', () => notice).replace('/*@CSS*/', () => css).replace('/*@JS*/', () => js);
+  return { html, libs };
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const args = process.argv.slice(2), check = args.includes('--check');
+  const outArg = args.find(a => !a.startsWith('--'));
+  const out = outArg ? path.resolve(outArg) : path.join(dir, 'index.html');
+  const { html } = await build();
+  if (check) {
+    const now = fs.existsSync(out) ? lf(fs.readFileSync(out, 'utf8')) : '';
+    if (now !== html) {
+      console.error(`${path.relative(dir, out)}이(가) 지금 소스로 빌드한 결과와 달라요. node build.js 로 다시 만들어 커밋하세요.`);
+      process.exit(1);
+    }
+    console.log('ok', path.relative(dir, out), '= 빌드 결과');
+  } else {
+    fs.writeFileSync(out, html, 'utf8');
+    console.log('wrote', out, (Buffer.byteLength(html) / 1024).toFixed(1) + ' KB');
+  }
+}

@@ -1,6 +1,6 @@
 // test.js — 화학 계산 검사: node test.js
-const M = require('./engine.js');
-const D = require('./data.js');
+import * as M from './src/engine/index.js';
+import * as D from './src/data/library.js';
 let fails = 0, passes = 0;
 const ok = (c, msg) => { if (c) passes++; else { fails++; console.log('FAIL:', msg); } };
 const near = (a, b, t) => Math.abs(a - b) < (t || 0.05);

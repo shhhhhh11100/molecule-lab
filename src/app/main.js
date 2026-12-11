@@ -1,6 +1,8 @@
-/* app.js — 화면: 조립 도구, 3D 무대, 분석·22장 도감·이성질체 찾기, 파일 */
-(() => {
-'use strict';
+/* app/main.js — 화면: 조립 도구, 3D 무대, 분석·22장 도감·이성질체 찾기, 파일 */
+import * as MOL from '../engine/index.js';
+import * as R3 from '../render/canvas2d.js';
+import { LIB, CHAL } from '../data/library.js';
+const DATA = { LIB, CHAL };
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = (v, d) => (Math.round(v * 10 ** d) / 10 ** d).toFixed(d);
@@ -510,4 +512,3 @@ S.hist = [];
 refresh(true);
 toolHint();
 window.MLAB = { S, V, MOL, refresh };   // 콘솔에서 살펴보기용
-})();
