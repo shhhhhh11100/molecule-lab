@@ -1,0 +1,38 @@
+# 검사: push·PR마다 npm ci → npm test → 올려 둔 index.html이 src/ 빌드와 같은지(node build.js --check)
+# GitHub Pages는 main 브랜치 루트의 index.html을 그대로 내보낸다(Settings → Pages: Deploy from a branch).
+# 그래서 배포 작업은 따로 없고, 이 검사가 "웹에 나간 파일 = 소스 빌드"를 지킨다.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: 검사 (화학 계산, 3D 목록, 계산 작업자, 언어 표)
+        run: npm test
+      - name: index.html이 소스 빌드와 같은지
+        run: node build.js --check
