@@ -1,12 +1,12 @@
 # 분자 실험실
 
-유기 분자를 3D로 조립하고 **혼성, 결합각, σ·π 결합, 작용기, 시스·트랜스 이성질체, IUPAC 이름**을 바로 확인하는 브라우저 분자 모형 도구입니다. 일반화학 22장(유기 분자: 알케인, 알켄·알카인, 방향족, 탄화수소 유도체)을 공부하려고 만들었고, XYZ·MOL·Gaussian 입력(.gjf) 파일을 읽고 쓸 수 있어서 계산화학 입문용 분자 뷰어로도 쓸 수 있습니다. 설치 없이 `index.html` 하나만 열면 오프라인에서도 동작합니다.
+유기 분자를 3D로 조립하고 **혼성, 결합각, σ·π 결합, 작용기, 시스·트랜스 이성질체, IUPAC 이름**을 바로 확인하는 브라우저 분자 모형 도구입니다. 일반화학 22장(유기 분자: 알케인, 알켄·알카인, 방향족, 탄화수소 유도체)을 공부하려고 만들었습니다. XYZ·MOL·Gaussian 입력(.gjf) 파일을 읽고 쓰고, Gaussian·ORCA·xtb·Molden 계산 결과 파일을 열어 **최적화 과정, 진동과 IR 스펙트럼, 분자 오비탈 표면, 정전기 퍼텐셜(ESP), 원자 전하와 쌍극자**를 볼 수 있어서 계산화학 입문용 뷰어로도 쓸 수 있습니다. 설치 없이 `index.html` 하나만 열면 오프라인에서도 동작합니다.
 
 **바로 써 보기:** https://shhhhhh11100.github.io/molecule-lab/
 
 화면은 한국어와 영어로 볼 수 있습니다(머리띠 오른쪽 버튼).
 
-> **English:** Molecule Lab is a browser molecular model kit for General Chemistry (chapter 22, organic molecules). Build molecules in 3D and check hybridization, bond angles, σ/π bonds, functional groups, cis/trans isomers and IUPAC names; read and write XYZ, MOL and Gaussian input (.gjf) files. Switch the interface to English with the button at the top right. The library descriptions are still in Korean only.
+> **English:** Molecule Lab is a browser molecular model kit for General Chemistry (chapter 22, organic molecules). Build molecules in 3D and check hybridization, bond angles, σ/π bonds, functional groups, cis/trans isomers and IUPAC names; read and write XYZ, MOL and Gaussian input (.gjf) files. It also opens calculation results from Gaussian (.log, .fchk, .cube), ORCA, xtb and Molden files: optimization steps, vibrations with an IR spectrum, molecular orbital surfaces, ESP maps, atomic charges and the dipole moment. Switch the interface to English with the button at the top right. The library descriptions are still in Korean only.
 
 ## 기능
 
@@ -23,8 +23,20 @@
 | **이성질체 찾기** | C₄H₁₀, C₅H₁₂, C₆H₁₄, C₄H₈(시스·트랜스 포함), C₃H₈O, C₄H₉Cl, C₈H₁₀(o·m·p) 등의 이성질체를 직접 조립해 모두 찾습니다. 돌리거나 뒤집은 같은 분자는 중복으로 알려 줍니다. |
 | **언어** | 한국어·영어 화면. 머리띠 오른쪽 버튼으로 바꾸고, 고른 언어는 브라우저에 기억합니다(저장소를 쓸 수 없는 곳에서도 바뀝니다). 22장 도감의 설명문은 아직 한국어만 있습니다. |
 | **파일** | XYZ·MOL(V2000)·Gaussian 입력(.gjf/.com, 직교 좌표) 열기, XYZ·MOL·.gjf 저장(계산 줄, 전하, 스핀 다중도 지정), PNG 그림 저장. 파일을 무대에 끌어다 놓아도 열립니다. |
+| **계산 결과** | Gaussian(.log·.out, .fchk, .cube), ORCA(.out), xtb(화면 출력, xtbopt.log, g98.out, vibspectrum), Molden 파일을 열어 오른쪽 **계산 결과** 칸에서 봅니다. 최적화 단계 재생과 에너지·수렴 그래프, 진동 모드 움직임과 변위 화살표, IR 스펙트럼(선폭, 스케일 인자, 허수 진동수 표시), MO 에너지 준위도와 HOMO·LUMO 등치면(± 위상 색, 등치값 조절), 전자 밀도 면에 칠한 ESP, 원자 전하(Mulliken·Löwdin 등)와 쌍극자 화살표, 계산 요약. 불러온 구조로 분석·이름·측정·저장을 그대로 씁니다. |
 
-> 이 앱은 양자화학 계산을 하지 않습니다. `.gjf` 파일은 Gaussian 같은 계산 프로그램에서 계산하도록 만드는 입력 파일입니다. Gaussian은 Gaussian, Inc.의 상표이며 이 프로젝트와 관계가 없습니다.
+> 이 앱은 SCF 같은 양자화학 계산을 직접 하지 않습니다. `.gjf` 파일은 Gaussian 같은 계산 프로그램에서 계산하도록 만드는 입력 파일이고, 계산 결과는 그 프로그램이 만든 파일을 읽어 보여 줍니다. Gaussian은 Gaussian, Inc.의 상표이며 이 프로젝트와 관계가 없습니다.
+
+## 계산 결과 보기
+
+1. 머리띠의 **열기**로 파일을 고르거나 3D 화면에 끌어다 놓습니다. 같은 계산에서 나온 파일 여러 개(예: 최적화 출력과 진동수 출력, Molden과 `.cube`)를 한꺼번에 열면 합쳐서 보여 줍니다. 형식은 확장자가 아니라 파일 내용으로 알아냅니다.
+2. 오른쪽 **계산 결과** 칸의 탭(요약, 최적화, 진동·IR, 오비탈, 전하·쌍극자)에서 살펴봅니다. 그 결과에 없는 내용의 탭은 보이지 않습니다.
+3. 오비탈 모양과 밀도·ESP 표면은 기저 함수와 MO 계수가 든 파일이 있어야 앱이 직접 계산합니다. Gaussian은 `formchk`로 만든 `.fchk`, ORCA는 `orca_2mkl 이름 -molden`으로 만든 Molden 파일, PySCF는 `pyscf.tools.molden`으로 쓴 Molden 파일을 여세요. 계산 프로그램이 만든 `.cube` 격자(오비탈·밀도·ESP)도 그대로 열 수 있습니다.
+
+- 격자와 등치면은 계산 작업자(Web Worker)가 계산하므로 화면이 멈추지 않고, 진행률을 보며 취소할 수 있습니다.
+- 앱이 다시 계산하는 값(MO 격자, 전자 밀도, ESP, Mulliken 전하, 쌍극자)은 먼저 MO 계수가 기저 함수와 맞는지(CᵀSC = I) 확인하고, 맞지 않으면 그리지 않고 알려 줍니다.
+- 결과 구조를 고치면 결과 표시(화살표, 전하 색, 표면)가 사라지고, **계산한 구조 다시 보기**로 돌아갈 수 있습니다.
+- 예제 파일은 [`test/data/`](test/data/)에 있습니다(cclib 회귀 데이터와 PySCF로 만든 파일, 출처와 라이선스는 [`test/data/README.md`](test/data/README.md)).
 
 ## 개발
 
@@ -32,7 +44,7 @@ Node.js 22 이상이 필요합니다.
 
 ```
 npm ci                  # 처음 한 번: esbuild(묶기)와 three.js(3D) 설치
-npm test                # 검사: 화학 계산(test.js) + 3D 그릴 목록·계산 작업자·언어 표(test/)
+npm test                # 검사: 화학 계산(test.js) + 3D 그릴 목록·계산 작업자·언어 표·계산 결과 읽기와 표면(test/)
 node build.js           # src/를 묶어 index.html 한 파일로 만들기 (오프라인 동작)
 node build.js --check   # 올려 둔 index.html이 지금 소스로 빌드한 결과와 같은지 검사
 ```
@@ -43,11 +55,12 @@ node build.js --check   # 올려 둔 index.html이 지금 소스로 빌드한 �
 | `src/render/` | three.js 3D 보기(인스턴싱), 라벨·측정을 그리는 2D 겹 그림, p 오비탈, 원자·결합 고르기 |
 | `src/app/` | 화면과 조작 |
 | `src/i18n/` | 한국어·영어 문자열 표(`ko.js`, `en.js`)와 언어 바꾸기 |
-| `src/worker/` | 계산용 Web Worker 뼈대(요청·응답, 진행률, 취소). HTML 안에 묶여 Blob으로 뜹니다. |
+| `src/qc/` | 계산 결과 읽기(Gaussian·fchk·cube·ORCA·xtb·Molden), 기저 함수와 적분(겹침·쌍극자·ESP), 격자와 등치면(surface nets), 좌표계 맞추기 (브라우저·node 공용) |
+| `src/worker/` | 계산용 Web Worker(요청·응답, 진행률, 취소)와 계산 작업(MO 검사·전하·쌍극자, 오비탈·밀도 격자와 등치면·ESP). HTML 안에 묶여 Blob으로 뜹니다. |
 | `src/data/` | 22장 도감과 이성질체 찾기 문제 |
 | `src/style.css`, `src/shell.html` | 스타일과 페이지 뼈대 |
 | `build.js` | esbuild로 묶어 `index.html` 생성 |
-| `test.js`, `test/` | 검사 |
+| `test.js`, `test/` | 검사. `test/data/`는 파서 검사용 예제 파일(출처와 라이선스: `test/data/README.md`) |
 
 `index.html`은 빌드 결과물이므로 직접 고치지 말고 `src/`를 고친 뒤 다시 빌드해 함께 커밋하세요. GitHub Actions가 push·PR마다 `npm ci` → `npm test` → `node build.js --check`를 돌립니다. GitHub Pages는 main 브랜치의 `index.html`을 그대로 내보냅니다.
 
@@ -55,10 +68,12 @@ node build.js --check   # 올려 둔 index.html이 지금 소스로 빌드한 �
 
 ## 앞으로
 
-다음 단계에서는 계산 결과(.log·.fchk·.cube) 읽기, 진동 애니메이션과 IR 스펙트럼, 분자 오비탈 표면, 작은 분자용 자체 계산 엔진을 붙일 계획입니다. 자세한 계획은 [ROADMAP.md](ROADMAP.md)에 있습니다.
+계산 결과 뷰어(M1)까지 마쳤습니다. 다음 단계에서는 유기화학 전공 기능(R/S·E/Z, Newman 투영도, 점군 등)과 작은 분자용 자체 계산 엔진(역장, 반경험, 비경험)을 붙일 계획입니다. 자세한 계획은 [ROADMAP.md](ROADMAP.md)에 있습니다.
 
 ## 라이선스
 
 MIT. [LICENSE](LICENSE)를 보세요.
 
 `index.html`에는 [three.js](https://threejs.org/)(MIT, Copyright © 2010-2026 three.js authors)가 함께 묶여 있고, 그 라이선스 전문은 `index.html` 맨 위 주석에 있습니다.
+
+`test/data/cclib/`의 예제 파일은 [cclib](https://github.com/cclib/cclib) 프로젝트의 회귀 데이터로 BSD-3-Clause입니다(고지문: `test/data/cclib/LICENSE`). 앱(`index.html`)에는 들어가지 않습니다.
