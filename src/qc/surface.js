@@ -105,7 +105,8 @@ export function sampler(grid) {
 
 // 넓이(bohr²)와 부피 검사용: 닫힌 면이면 발산 정리로 부피를 구할 수 있다
 // 안쪽을 향한 작은 닫힌 조각(둘레보다 값이 낮은 빈 구멍)을 뺀다. 이어진 조각마다 부호 있는 부피를 재서
-// 음수(법선이 안쪽 = 빈 공간을 둘러싼 면)이고 꼭짓점이 전체의 20% 미만인 조각만 뺀다(격자 가장자리에 잘린 큰 면은 남긴다).
+// 음수(법선이 안쪽 = 빈 공간을 둘러싼 면)이고 꼭짓점이 전체의 20% 미만이며 닫힌(모든 모서리를 삼각형 둘이 나눠 쓰는)
+// 조각만 뺀다. 격자 가장자리에 잘린 열린 조각은 부호 있는 부피가 원점에 따라 달라 뜻이 없으므로 그대로 둔다.
 // 밀도 표면에서 ECP 원자(원자가 전자 밀도가 핵에서 0에 가까움)의 핵 둘레에 생기는 작은 공이 그런 조각이다:
 // 핵에 아주 가까워 ESP가 수만 kcal/mol로 튄다.  → { pos, nrm, idx, dropped }
 export function dropCavities(m) {
@@ -122,6 +123,14 @@ export function dropCavities(m) {
     vol.set(r, (vol.get(r) || 0) + (p[a] * (uy * vz - uz * vy) + p[a + 1] * (uz * vx - ux * vz) + p[a + 2] * (ux * vy - uy * vx)) / 6);
   }
   const drop = new Set([...vol].filter(([r, v]) => v < 0 && cnt.get(r) < 0.2 * nv).map(([r]) => r));
+  if (drop.size) {   // 후보가 있을 때만 모서리를 센다(대부분의 면은 후보가 없다)
+    const edges = new Map();
+    for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) {
+      const a = I[t + k], b = I[t + (k + 1) % 3], key = a < b ? a * nv + b : b * nv + a;
+      edges.set(key, (edges.get(key) || 0) + 1);
+    }
+    for (const [key, n] of edges) if (n !== 2) drop.delete(find(Math.floor(key / nv)));
+  }
   if (!drop.size) return { pos: m.pos, nrm: m.nrm, idx: m.idx, dropped: 0 };
   const map = new Int32Array(nv).fill(-1);
   let k = 0;

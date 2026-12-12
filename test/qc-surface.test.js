@@ -55,6 +55,9 @@ export default async function ({ ok }) {
     ok(Math.abs(st.vol / (4 / 3 * Math.PI * R ** 3) - 1) < 0.02, 'the outer surface is kept whole · volume ' + st.vol.toFixed(2));
     const G = new Float32Array(F.length);
     for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let k = 0; k < n[2]; k++) { const x = o[0] + i * h, y = o[1] + j * h, z = o[2] + k * h; G[(i * n[1] + j) * n[2] + k] = Math.exp(-(x * x + y * y + z * z) / 4) + Math.exp(-((x - 2.2) ** 2 + y * y + z * z) / 0.5); }
+    const tri = [...Array(m.idx.length / 3).keys()].find(t => Math.hypot(m.pos[3 * m.idx[3 * t]] - c[0], m.pos[3 * m.idx[3 * t] + 1] - c[1], m.pos[3 * m.idx[3 * t] + 2] - c[2]) < 1);
+    const opened = { pos: m.pos, nrm: m.nrm, idx: m.idx.filter((_, i) => Math.floor(i / 3) !== tri) };
+    ok(dropCavities(opened).dropped === 0, 'an open (clipped) piece is never removed: its signed volume means nothing');
     const solid = await surfaceNets(G, { origin: o, axes: [[h, 0, 0], [0, h, 0], [0, 0, h]], n }, 0.1, 1), ds = dropCavities(solid);
     ok(solid.idx.length > 3000 && ds.dropped === 0 && ds.idx.length === solid.idx.length, 'nothing is removed from a surface without cavities');
   }
@@ -75,7 +78,7 @@ export default async function ({ ok }) {
 
   // ---- 빌드된 작업자에서 ----
   const bundle = await buildWorker();
-  const C = new Compute({ make: () => wrap(new Worker(SHIM + bundle.js, { eval: true })), inline: inlineWorker, hardMs: 800 });
+  const C = new Compute({ make: () => wrap(new Worker(SHIM + bundle.js, { eval: true })), inline: inlineWorker, hardMs: 3000 });
   const r = parse('pyscf/h2co_cart.molden'), ref = JSON.parse(read('pyscf/h2co_ref.json')), nbf = r.basis.nbf;
   const nuclei = r.atoms.map(a => ({ z: a.z, c: a.p.map(x => x / Q.BOHR) }));
   {
@@ -117,10 +120,11 @@ export default async function ({ ok }) {
     // 오래 걸리는 격자는 취소된다
     const spec = gridFor(nuclei.map(x => x.c), 'high', 8);
     let job; const first = new Promise(res => { job = C.run('qc.surface', { key: 'big', src: { kind: 'density', basis: r.basis, cartNorm: 'each', sets: [r.mo.alpha] }, spec, iso: 0.002, both: false, esp: null, toWorld: null }, { onProgress: () => res() }); });
-    await first; const t0 = Date.now(); job.cancel();
+    await first; const w0 = C.w, t0 = Date.now(); job.cancel();
     const e = await job.done.catch(x => x);
     const dt = Date.now() - t0;
-    ok(e && e.code === 'cancelled' && dt < 400, 'surface job stops cooperatively when cancelled (no worker restart) · ' + dt + ' ms');
+    // 같은 작업자가 살아 있으면 협조식으로 멈춘 것(hardMs 안에 안 멈추면 작업자를 끝내고 C.w가 바뀐다)
+    ok(e && e.code === 'cancelled' && C.w === w0 && dt < 1500, 'surface job stops cooperatively when cancelled (no worker restart) · ' + dt + ' ms');
   }
   C.terminate();
 }

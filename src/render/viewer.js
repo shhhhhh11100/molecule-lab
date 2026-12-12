@@ -232,6 +232,7 @@ export class Viewer {
   }
   // 등치면: 목록이 바뀔 때만 새로 만든다. colors(Float32Array rgb)가 있으면 꼭짓점 색
   setSurfaces(list) {
+    const prev = this.surfs.length ? this.surfBound : null;   // 이미 보이던 표면(등치값·격자만 바꿔 다시 만들 때)
     for (const s of this.surfs) { this.surfGroup.remove(s); s.geometry.dispose(); s.material.dispose(); }
     this.surfs = []; this.surfBound = null;
     if (this.mode !== 'webgl' || !list || !list.length) { this.draw(); return; }
@@ -254,9 +255,12 @@ export class Viewer {
       let r2 = 0;
       for (const it of list) { const P = it.pos; for (let i = 0; i < P.length; i += 3) r2 = Math.max(r2, (P[i] - c[0]) ** 2 + (P[i + 1] - c[1]) ** 2 + (P[i + 2] - c[2]) ** 2); }
       this.surfBound = { c, r: Math.sqrt(r2) };
-      // 표면이 화면 밖으로 나가면 가운데는 그대로 두고 그만큼만 물러선다
-      const need = len(sub(c, this.center)) + this.surfBound.r + 0.4;
-      if (need > this.ext / this.zoom) this.zoom = this.ext / need;
+      // 표면이 화면 밖으로 나가면 가운데는 그대로 두고 그만큼만 물러선다. 보이던 표면을 다시 만들 때는
+      // 크게 커졌을 때만(사용자가 당겨 본 확대를 등치값을 바꿀 때마다 되돌리지 않게)
+      if (!prev || this.surfBound.r > prev.r * 1.15) {
+        const need = len(sub(c, this.center)) + this.surfBound.r + 0.4;
+        if (need > this.ext / this.zoom) this.zoom = this.ext / need;
+      }
     }
     this.draw();
   }
