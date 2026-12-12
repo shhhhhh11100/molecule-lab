@@ -5,11 +5,14 @@
    · 투영(proj)·고르기(pick)는 v1과 같은 핀홀 카메라 식을 쓰고 three.js 카메라를 그 식에 맞춘다:
        화면 x = W/2 + pan.x + q.x·f/(D − q.z),  f = D·s,  q = R·(p − center)
    · 앱은 필드(style, showH, labels, porb, sel, hover, hl, measure, selBond, chainNo, zoom, pan, R)를 바꾼 뒤 draw()를 부른다.
+   · 계산 결과(M1): arrows [{ p, v, color, r, cross }](진동 변위·쌍극자. cross: 꼬리 가까이 가로 막대 = 화학 관례의 +),
+     atomColors(원자마다 색, 전하), atomText(원자 아래 글자, 전하 값), setSurfaces([{ pos, nrm, idx, color | colors, opacity }])
+     (등치면: 한 번 만들어 두고 surfOn으로 켜고 끈다. 고르기에는 끼지 않는다)
      draw()는 매번 this.m에서 인스턴스 행렬을 다시 만든다(결합 회전 막대는 좌표를 제자리에서 바꾼다).
    · WebGL2를 쓸 수 없으면 안내 문구를 보여 주고, 같은 API로 아무것도 그리지 않는다(분석·도감·파일은 그대로). ?gl=0 으로 시험 */
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, InstancedMesh, InstancedBufferAttribute,
-  SphereGeometry, CylinderGeometry, LatheGeometry, MeshPhongMaterial, MeshBasicMaterial,
+  SphereGeometry, CylinderGeometry, LatheGeometry, ConeGeometry, MeshPhongMaterial, MeshBasicMaterial, BufferGeometry, BufferAttribute, Mesh, DoubleSide,
   HemisphereLight, DirectionalLight, Matrix4, Vector3, Vector2, Quaternion, Color, DynamicDrawUsage, NoToneMapping,
 } from 'three';
 import { add, sub, mul, dot, cross, norm, len, rings, hyb, adj } from '../engine/index.js';
@@ -64,6 +67,8 @@ const ALL = new Set();
 const _m = new Matrix4(), _q = new Quaternion(), _p = new Vector3(), _s = new Vector3(), _d = new Vector3(), _Y = new Vector3(0, 1, 0), _one = new Vector3(1, 1, 1), _c = new Color();
 const colorCache = new Map();
 const colorOf = el => { let c = colorCache.get(el); if (!c) { c = new Color(colorFor(el)); colorCache.set(el, c); } return c; };
+const cssCache = new Map();
+const colorOfCss = s => { let c = cssCache.get(s); if (!c) { c = new Color(s); if (cssCache.size > 512) cssCache.clear(); cssCache.set(s, c); } return c; };
 
 export class Viewer {
   constructor(cv, opt) {
@@ -72,6 +77,7 @@ export class Viewer {
     this.m = null; this.style = 'ball'; this.showH = true; this.labels = 'none'; this.porb = false;
     this.sel = new Set(); this.hover = null; this.hl = new Set(); this.measure = []; this.selBond = -1; this.chainNo = null;
     this.W = 0; this.H = 0; this.dpr = 1; this.porbCache = null; this.dirty = true; this.raf = 0; this.P = null;
+    this.arrows = []; this.atomColors = null; this.atomText = null; this.surfOn = true; this.surfs = []; this.surfBound = null;
     // 겹 캔버스(라벨·측정·강조)
     this.ov = document.createElement('canvas'); this.ov.className = 'ov'; this.ov.setAttribute('aria-hidden', 'true');
     cv.insertAdjacentElement('afterend', this.ov); this.octx = this.ov.getContext('2d');
@@ -99,6 +105,9 @@ export class Viewer {
     this.balls = new Pool(this.root, new SphereGeometry(1, 28, 18), this.matLit);
     this.sticks = new Pool(this.root, new CylinderGeometry(1, 1, 1, 18, 1, false), this.matLit);
     this.lobes = new Pool(this.root, lobeGeometry(), this.matLobe);
+    this.shafts = new Pool(this.root, new CylinderGeometry(1, 1, 1, 14, 1, false), this.matLit);
+    this.heads = new Pool(this.root, new ConeGeometry(1, 1, 22, 1, false), this.matLit);
+    this.surfGroup = new Group(); this.root.add(this.surfGroup);
     this.lobeCol = { pos: new Color(LOBE.pos), neg: new Color(LOBE.neg) };
     this.cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; this.showNotice('view.glLost'); });
     this.cv.addEventListener('webglcontextrestored', () => { this.lost = false; this.hideNotice(); this.draw(); });
@@ -126,7 +135,9 @@ export class Viewer {
     const m = this.m; if (!m || !m.atoms.length) { this.center = [0, 0, 0]; this.ext = 4; return; }
     let c = [0, 0, 0]; m.atoms.forEach(a => { c = add(c, a.p); }); c = mul(c, 1 / m.atoms.length);
     let r = 0; m.atoms.forEach(a => { r = Math.max(r, len(sub(a.p, c))); });
-    this.center = c; this.ext = Math.max(2.4, r + 1.4); this.zoom = 1; this.pan = [0, 0];
+    // 켜 둔 등치면도 화면 안에(표면은 원자 공보다 바깥까지 간다)
+    const sb = this.surfOn && this.surfBound ? len(sub(this.surfBound.c, c)) + this.surfBound.r + 0.4 : 0;
+    this.center = c; this.ext = Math.max(2.4, r + 1.4, sb); this.zoom = 1; this.pan = [0, 0];
   }
   resetView() { this.R = defaultView(); this.fit(); this.draw(); }
   get s() { return Math.min(this.W, this.H) / (2 * this.ext) * this.zoom; }
@@ -158,25 +169,28 @@ export class Viewer {
   rebuild() {
     const m = this.m, style = this.style;
     this.builtR = this.R;
-    if (!m || !m.atoms.length) { this.balls.begin(0); this.sticks.begin(0); this.lobes.begin(0); this.viewDep = false; return; }
+    if (!m || !m.atoms.length) { this.balls.begin(0); this.sticks.begin(0); this.lobes.begin(0); this.shafts.begin(0); this.heads.begin(0); this.viewDep = false; return; }
     const porb = this.porb && style !== 'space';
     if (porb && !this.porbCache) this.porbCache = pOrbitals(m);
     const sc = buildScene(m, { style, showH: this.showH, labels: this.labels, porbList: porb ? this.porbCache : null, viewZ: this.R[2], rings: this.ringsOf() });
     this.viewDep = sc.viewDep;
     let r2 = 0; for (const a of m.atoms) { const d = len(sub(a.p, this.center)); if (d > r2) r2 = d; }
+    for (const w of this.arrows) r2 = Math.max(r2, len(sub(add(w.p, w.v), this.center)));
+    if (this.surfBound && this.surfOn) r2 = Math.max(r2, len(sub(this.surfBound.c, this.center)) + this.surfBound.r);
     this.rCur = r2 + 2.2;
+    const ac = this.atomColors, tint = (i, el) => (ac && i != null && ac[i] ? colorOfCss(ac[i]) : colorOf(el));
     const mat = style === 'wire' ? this.matFlat : this.matLit;
     this.balls.setMaterial(mat); this.sticks.setMaterial(mat);
     // 공
     const B = this.balls; B.begin(sc.spheres.length);
-    sc.spheres.forEach((s, i) => { _m.makeScale(s.r, s.r, s.r).setPosition(s.p[0], s.p[1], s.p[2]); B.mesh.setMatrixAt(i, _m); B.mesh.setColorAt(i, colorOf(s.el)); });
+    sc.spheres.forEach((s, i) => { _m.makeScale(s.r, s.r, s.r).setPosition(s.p[0], s.p[1], s.p[2]); B.mesh.setMatrixAt(i, _m); B.mesh.setColorAt(i, tint(s.atom != null ? s.atom : s.of, s.el)); });
     B.end();
     // 원기둥 (Y축 높이 1인 원기둥을 a→b로 늘이고 돌린다)
     const C = this.sticks; C.begin(sc.cyls.length);
     sc.cyls.forEach((c, i) => {
       _d.set(c.b[0] - c.a[0], c.b[1] - c.a[1], c.b[2] - c.a[2]); const L = _d.length() || 1e-6; _d.multiplyScalar(1 / L);
       _q.setFromUnitVectors(_Y, _d); _p.set((c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2, (c.a[2] + c.b[2]) / 2); _s.set(c.r, L, c.r);
-      C.mesh.setMatrixAt(i, _m.compose(_p, _q, _s)); C.mesh.setColorAt(i, colorOf(c.el));
+      C.mesh.setMatrixAt(i, _m.compose(_p, _q, _s)); C.mesh.setColorAt(i, tint(c.atom, c.el));
     });
     C.end();
     // p 오비탈
@@ -186,6 +200,70 @@ export class Viewer {
       O.mesh.setMatrixAt(i, _m.compose(_p, _q, _one)); O.mesh.setColorAt(i, l.sign > 0 ? this.lobeCol.pos : this.lobeCol.neg);
     });
     O.end();
+    this.buildArrows();
+    this.surfGroup.visible = this.surfOn;
+  }
+  // 화살표: 원기둥 몸통 + 원뿔 머리. cross면 꼬리 가까이 보는 방향에 수직인 막대(화학 관례의 + 꼬리)
+  buildArrows() {
+    const list = this.arrows || [], S = this.shafts, H = this.heads, segs = [], heads = [];
+    for (const w of list) {
+      const L = len(w.v); if (L < 1e-4) continue;
+      const d = mul(w.v, 1 / L), r = w.r || 0.05, hl = Math.min(0.42 * L, Math.max(0.2, 3.2 * r)), hr = Math.max(2.3 * r, 0.09);
+      const base = add(w.p, mul(d, L - hl));
+      segs.push({ a: w.p, b: base, r, color: w.color });
+      heads.push({ a: base, b: add(w.p, w.v), r: hr, color: w.color });
+      if (w.cross) {
+        let pd = cross(d, this.R[2]); if (len(pd) < 1e-3) pd = cross(d, [1, 0, 0]); if (len(pd) < 1e-3) pd = cross(d, [0, 1, 0]);
+        pd = mul(norm(pd), Math.max(0.22, 2.6 * hr) / 2); const c = add(w.p, mul(d, Math.min(0.2 * L, 0.6)));
+        segs.push({ a: sub(c, pd), b: add(c, pd), r, color: w.color });
+        this.viewDep = true;
+      }
+    }
+    const put = (P, items) => {
+      P.begin(items.length);
+      items.forEach((c, i) => {
+        _d.set(c.b[0] - c.a[0], c.b[1] - c.a[1], c.b[2] - c.a[2]); const L = _d.length() || 1e-6; _d.multiplyScalar(1 / L);
+        _q.setFromUnitVectors(_Y, _d); _p.set((c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2, (c.a[2] + c.b[2]) / 2); _s.set(c.r, L, c.r);
+        P.mesh.setMatrixAt(i, _m.compose(_p, _q, _s)); P.mesh.setColorAt(i, colorOfCss(c.color || '#888'));
+      });
+      P.end();
+    };
+    put(S, segs); put(H, heads);
+  }
+  // 등치면: 목록이 바뀔 때만 새로 만든다. colors(Float32Array rgb)가 있으면 꼭짓점 색
+  setSurfaces(list) {
+    for (const s of this.surfs) { this.surfGroup.remove(s); s.geometry.dispose(); s.material.dispose(); }
+    this.surfs = []; this.surfBound = null;
+    if (this.mode !== 'webgl' || !list || !list.length) { this.draw(); return; }
+    let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (const it of list) {
+      if (!it.idx.length) continue;
+      const g = new BufferGeometry();
+      g.setAttribute('position', new BufferAttribute(it.pos, 3)); g.setAttribute('normal', new BufferAttribute(it.nrm, 3));
+      if (it.colors) g.setAttribute('color', new BufferAttribute(it.colors, 3));
+      g.setIndex(new BufferAttribute(it.idx, 1));
+      const op = it.opacity == null ? 0.8 : it.opacity;
+      const mat = new MeshPhongMaterial({ color: it.colors ? 0xffffff : new Color(it.color || '#888'), vertexColors: !!it.colors, transparent: op < 1, opacity: op, depthWrite: op >= 1, side: DoubleSide, shininess: 45, specular: 0x262626 });
+      const mesh = new Mesh(g, mat); mesh.frustumCulled = false; mesh.renderOrder = 2;
+      this.surfGroup.add(mesh); this.surfs.push(mesh);
+      const P = it.pos;
+      for (let i = 0; i < P.length; i += 3) for (let d = 0; d < 3; d++) { if (P[i + d] < lo[d]) lo[d] = P[i + d]; if (P[i + d] > hi[d]) hi[d] = P[i + d]; }
+    }
+    if (this.surfs.length) {
+      const c = mul(add(lo, hi), 0.5);
+      let r2 = 0;
+      for (const it of list) { const P = it.pos; for (let i = 0; i < P.length; i += 3) r2 = Math.max(r2, (P[i] - c[0]) ** 2 + (P[i + 1] - c[1]) ** 2 + (P[i + 2] - c[2]) ** 2); }
+      this.surfBound = { c, r: Math.sqrt(r2) };
+      // 표면이 화면 밖으로 나가면 가운데는 그대로 두고 그만큼만 물러선다
+      const need = len(sub(c, this.center)) + this.surfBound.r + 0.4;
+      if (need > this.ext / this.zoom) this.zoom = this.ext / need;
+    }
+    this.draw();
+  }
+  // 꼭짓점 색만 바꾸기(ESP 범위): 같은 순서의 colors 목록
+  setSurfaceColors(colors) {
+    this.surfs.forEach((s, i) => { const c = colors[i]; if (!c) return; const a = s.geometry.getAttribute('color'); if (a && a.array.length === c.length) { a.array.set(c); a.needsUpdate = true; } });
+    this.redraw();
   }
   updateCamera() {
     const W = this.W, H = this.H, D = this.D, f = D * this.s, cam = this.cam;
@@ -242,6 +320,17 @@ export class Viewer {
         ctx.fillStyle = this.labels === 'chain' ? TH.acc : TH.dark ? 'rgba(20,26,43,.85)' : 'rgba(255,255,255,.9)';
         ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(p[0] - w / 2, y - 9, w, 18, 6); else ctx.rect(p[0] - w / 2, y - 9, w, 18); ctx.fill();
         ctx.fillStyle = this.labels === 'chain' ? '#fff' : TH.ink; ctx.fillText(tx, p[0], y + 0.5);
+      });
+    }
+    // 원자 아래 글자(전하 값)
+    if (this.atomText) {
+      ctx.font = `700 12px ${FONT}`;
+      m.atoms.forEach((a, i) => {
+        const tx = this.atomText[i]; if (!tx || !this.visible(i)) return;
+        const p = P[i], w = ctx.measureText(tx).width + 8, y = p[1] + this.radius(a.el) * p[3] + 10;
+        ctx.fillStyle = TH.dark ? 'rgba(20,26,43,.88)' : 'rgba(255,255,255,.92)';
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(p[0] - w / 2, y - 8.5, w, 17, 6); else ctx.rect(p[0] - w / 2, y - 8.5, w, 17); ctx.fill();
+        ctx.fillStyle = TH.ink; ctx.fillText(tx, p[0], y + 0.5);
       });
     }
     // 측정

@@ -8,7 +8,7 @@ import { Worker } from 'node:worker_threads';
 import * as Q from '../src/qc/index.js';
 import * as B from '../src/qc/basis.js';
 import * as I from '../src/qc/ints.js';
-import { surfaceNets, sampler, gridFor, meshStats, QUALITY } from '../src/qc/surface.js';
+import { surfaceNets, sampler, gridFor, meshStats, dropCavities, QUALITY } from '../src/qc/surface.js';
 import { Compute, inlineWorker } from '../src/worker/client.js';
 import { buildWorker } from '../build.js';
 
@@ -41,6 +41,22 @@ export default async function ({ ok }) {
     ok(m.idx.length > 3000 && closedCount(m) === 0, name + ' grid: closed surface ' + m.idx.length / 3 + ' triangles');
     ok(out === m.pos.length / 3 && er < 0.02, name + ' grid: vertices on the sphere, normals point outward');
     ok(Math.abs(st.area / (4 * Math.PI * R * R) - 1) < 0.01 && Math.abs(st.vol / (4 / 3 * Math.PI * R ** 3) - 1) < 0.015, name + ` grid: area ${st.area.toFixed(2)} and volume ${st.vol.toFixed(2)} (triangles face outward)`);
+  }
+  // ---- 빈 구멍 빼기: 공 안에 값이 낮은 작은 공(ECP 원자핵 둘레의 밀도처럼)이 있으면 안쪽 면만 뺀다 ----
+  {
+    const n = [48, 48, 48], h = 0.18, o = [-4.23, -4.23, -4.23], c = [0.31, -0.22, 0.17], F = new Float32Array(n[0] * n[1] * n[2]);
+    for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let k = 0; k < n[2]; k++) {
+      const x = o[0] + i * h, y = o[1] + j * h, z = o[2] + k * h, r2 = x * x + y * y + z * z, q2 = (x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2;
+      F[(i * n[1] + j) * n[2] + k] = Math.exp(-r2 / 4) - 1.5 * Math.exp(-q2 / 0.25);
+    }
+    const m = await surfaceNets(F, { origin: o, axes: [[h, 0, 0], [0, h, 0], [0, 0, h]], n }, 0.1, 1), d = dropCavities(m), st = meshStats(d), R = Math.sqrt(-4 * Math.log(0.1));
+    const inner = [...Array(d.pos.length / 3).keys()].filter(v => Math.hypot(d.pos[3 * v] - c[0], d.pos[3 * v + 1] - c[1], d.pos[3 * v + 2] - c[2]) < 1).length;
+    ok(meshStats(m).vol < st.vol && d.dropped === 1 && inner === 0 && closedCount(d) === 0, `cavity inside a density-like blob is removed (${m.pos.length / 3} → ${d.pos.length / 3} vertices)`);
+    ok(Math.abs(st.vol / (4 / 3 * Math.PI * R ** 3) - 1) < 0.02, 'the outer surface is kept whole · volume ' + st.vol.toFixed(2));
+    const G = new Float32Array(F.length);
+    for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let k = 0; k < n[2]; k++) { const x = o[0] + i * h, y = o[1] + j * h, z = o[2] + k * h; G[(i * n[1] + j) * n[2] + k] = Math.exp(-(x * x + y * y + z * z) / 4) + Math.exp(-((x - 2.2) ** 2 + y * y + z * z) / 0.5); }
+    const solid = await surfaceNets(G, { origin: o, axes: [[h, 0, 0], [0, h, 0], [0, 0, h]], n }, 0.1, 1), ds = dropCavities(solid);
+    ok(solid.idx.length > 3000 && ds.dropped === 0 && ds.idx.length === solid.idx.length, 'nothing is removed from a surface without cavities');
   }
   // ---- 삼선형 보간: 일차 함수는 기울어진 격자에서도 그대로 ----
   {
@@ -103,7 +119,8 @@ export default async function ({ ok }) {
     let job; const first = new Promise(res => { job = C.run('qc.surface', { key: 'big', src: { kind: 'density', basis: r.basis, cartNorm: 'each', sets: [r.mo.alpha] }, spec, iso: 0.002, both: false, esp: null, toWorld: null }, { onProgress: () => res() }); });
     await first; const t0 = Date.now(); job.cancel();
     const e = await job.done.catch(x => x);
-    ok(e && e.code === 'cancelled' && Date.now() - t0 < 700, 'surface job can be cancelled · ' + (Date.now() - t0) + ' ms');
+    const dt = Date.now() - t0;
+    ok(e && e.code === 'cancelled' && dt < 400, 'surface job stops cooperatively when cancelled (no worker restart) · ' + dt + ' ms');
   }
   C.terminate();
 }

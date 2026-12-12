@@ -17,7 +17,7 @@ import { kabsch, apply, rotate, rmsdOf, compose } from './align.js';
 import { perceive } from '../engine/io.js';
 import { newMol, addAtom } from '../engine/mol.js';
 
-export { BOHR, DEBYE, EV, KCAL, homoIndex };
+export { BOHR, DEBYE, EV, KCAL, homoIndex, warn };
 
 const isInt = s => /^\s*\d+\s*$/.test(s);
 export function detect(name, text) {

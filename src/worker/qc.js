@@ -9,7 +9,7 @@
 import { computeProps } from '../qc/props.js';
 import { prepBasis, orbitalGrid, densityGrid } from '../qc/basis.js';
 import { densityMatrix, fromLower, espSetup, espAt } from '../qc/ints.js';
-import { surfaceNets, sampler } from '../qc/surface.js';
+import { surfaceNets, sampler, dropCavities } from '../qc/surface.js';
 import { apply, rotate } from '../qc/align.js';
 
 const BOHR = 0.529177210903;
@@ -39,7 +39,9 @@ export const QC_TASKS = {
     const pNets = pGrid + (1 - pGrid) * (a.esp && a.esp.kind === 'basis' ? 0.1 : 1);
     for (let s = 0; s < signs.length; s++) {
       const lo = pGrid + (pNets - pGrid) * s / signs.length, hi = pGrid + (pNets - pGrid) * (s + 1) / signs.length;
-      const m = await surfaceNets(g.values, g.spec, a.iso, signs[s], async f => { ctx.progress(lo + (hi - lo) * f, 'surface'); await ctx.tick(); });
+      let m = await surfaceNets(g.values, g.spec, a.iso, signs[s], async f => { ctx.progress(lo + (hi - lo) * f, 'surface'); await ctx.tick(); });
+      // 밀도 면: ECP 원자핵 둘레의 작은 빈 구멍을 뺀다(qc/surface.js dropCavities)
+      if (!a.both) m = dropCavities(m);
       m.sign = signs[s];
       meshes.push(m);
     }

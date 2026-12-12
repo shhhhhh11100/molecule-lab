@@ -1,6 +1,6 @@
 /* render/scene.js — 그릴 것 목록 만들기 (three.js·DOM 없이 분자 좌표 그대로 → node에서 검사할 수 있다)
    · spheres: 원자 공과 둥근 끝(막대·선 모형의 다중 결합 끝) { p, r, el, atom? }
-   · cyls: 결합 원기둥. 결합 하나를 가운데에서 반씩 나눠 각 원자의 색으로 칠한다 { a, b, r, el, bond }
+   · cyls: 결합 원기둥. 결합 하나를 가운데에서 반씩 나눠 각 원자의 색으로 칠한다 { a, b, r, el, bond, atom(그 반의 원자) }
    · lobes: p 오비탈 로브 { p, dir, sign }
    · viewDep: 보는 방향에 따라 다시 계산해야 하는 결합(삼중 결합, 기준 원자가 없는 이중 결합)이 있는가
    v1(Canvas 2D)과 같은 규칙: 이중 결합은 치환기 평면 안에 나란히, 방향족은 고리 안쪽에 점선, 삼중 결합은 화면을 보게 */
@@ -39,13 +39,13 @@ export function buildScene(m, o) {
   // 결합
   if (style !== 'space') {
     const A = adj(m), rs = o.rings || rings(m, A), round = style !== 'ball';
-    const dashes = (u, v, r, el, k) => {
+    const dashes = (u, v, r, el, k, ai) => {
       const L = dist(u, v); if (L < 1e-6) return;
       const dir = mul(sub(v, u), 1 / L), on = 3.2 * r, off = 2.8 * r;   // v1: 선 굵기의 1.6배 선, 1.4배 빈칸
       for (let s = 0; s < L - 1e-6; s += on + off) {
         const e = Math.min(s + on, L), p = add(u, mul(dir, s)), q = add(u, mul(dir, e));
-        cyls.push({ a: p, b: q, r, el, bond: k });
-        if (round) spheres.push({ p, r, el }, { p: q, r, el });
+        cyls.push({ a: p, b: q, r, el, bond: k, atom: ai });
+        if (round) spheres.push({ p, r, el, of: ai }, { p: q, r, el, of: ai });
       }
     };
     m.bonds.forEach((b, k) => {
@@ -74,10 +74,10 @@ export function buildScene(m, o) {
         const shrink = b.o === 1.5 && t === 1 ? 0.22 : 0;
         const a2 = add(a1, mul(ax, shrink)), b2 = sub(b1, mul(ax, shrink));
         const ea = m.atoms[b.a].el, eb = m.atoms[b.b].el;
-        if (t === dash) { dashes(a2, mid, r, ea, k); dashes(mid, b2, r, eb, k); return; }
-        cyls.push({ a: a2, b: mid, r, el: ea, bond: k }, { a: mid, b: b2, r, el: eb, bond: k });
+        if (t === dash) { dashes(a2, mid, r, ea, k, b.a); dashes(mid, b2, r, eb, k, b.b); return; }
+        cyls.push({ a: a2, b: mid, r, el: ea, bond: k, atom: b.a }, { a: mid, b: b2, r, el: eb, bond: k, atom: b.b });
         // 막대·선 모형은 끝이 둥글다(v1의 round cap). 원자 공에 가려지지 않는 끝에만 붙인다
-        if (round && (len(off) > 1e-6 || shrink || !atomsDrawn)) spheres.push({ p: a2, r, el: ea }, { p: b2, r, el: eb });
+        if (round && (len(off) > 1e-6 || shrink || !atomsDrawn)) spheres.push({ p: a2, r, el: ea, of: b.a }, { p: b2, r, el: eb, of: b.b });
       });
     });
   }

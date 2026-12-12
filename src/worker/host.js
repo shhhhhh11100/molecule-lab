@@ -10,7 +10,11 @@
 
 export class Cancelled extends Error { constructor() { super('cancelled'); this.code = 'cancelled'; } }
 
-// 다른 메시지(취소 등)가 먼저 처리되도록 잠깐 양보한다. setTimeout(0)은 4 ms로 늘어날 수 있어 MessageChannel을 쓴다
+// 다른 메시지(취소 등)가 먼저 처리되도록 잠깐 양보한다. setTimeout(0)은 4 ms로 늘어날 수 있어 MessageChannel을 쓴다.
+// 다만 node는 한 통로에 쌓인 메시지를 한 번에 1000개까지 몰아 처리해서, 양보 사이 계산이 긴 작업(격자 한 판 수십 ms)에서는
+// 그동안 들어온 취소 요청이 끝까지 밀린다 → 타이머 양보(TIMER_MS마다 한 번)를 섞어 다른 통로의 메시지도 받게 한다
+const TIMER_MS = 40;
+const timerYield = () => new Promise(r => setTimeout(r, 0));
 const yieldNow = (() => {
   if (typeof MessageChannel === 'undefined') return () => new Promise(r => setTimeout(r, 0));
   const ch = new MessageChannel(), q = [];
@@ -32,7 +36,7 @@ export function serve(port, tasks) {
     if (!fn) { port.postMessage({ id, type: 'error', error: { code: 'unknownTask', message: `unknown task: ${task}`, params: { task: String(task) } } }); return; }
     const c = { cancelled: false };
     running.set(id, c);
-    let last = Date.now();
+    let last = Date.now(), lastTimer = last;
     const ctx = {
       get cancelled() { return c.cancelled; },
       progress(value, note) { if (!c.cancelled) port.postMessage({ id, type: 'progress', value, note }); },
@@ -40,7 +44,8 @@ export function serve(port, tasks) {
       async tick(budget = 12) {
         if (c.cancelled) throw new Cancelled();
         if (Date.now() - last < budget) return;
-        await yieldNow(); last = Date.now();
+        if (Date.now() - lastTimer >= TIMER_MS) { await timerYield(); lastTimer = Date.now(); } else await yieldNow();
+        last = Date.now();
         if (c.cancelled) throw new Cancelled();
       },
     };

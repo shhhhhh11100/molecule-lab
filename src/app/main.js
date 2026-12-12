@@ -84,8 +84,10 @@ function toolHint() {
   if (S.tool === 'frag') { const d = [...RINGS, ...GRPS].find(x => x.k === S.frag); return status(() => t('hint.frag', { t: fragLabel(d) }) + (RINGS.includes(d) ? t('hint.fragRing') : '')); }
 }
 
-/* ---------- 바꾸기·기록 ---------- */
+/* ---------- 바꾸기·기록 ----------
+   계산 결과의 진동·단계 재생 중이면 먼저 RES.settle()로 멈추고 지금 단계 좌표로 돌려놓는다(흔들리던 좌표가 기록·파일에 들어가지 않게) */
 function commit(next, opt) {
+  RES.settle();
   opt = opt || {};
   S.hist.push(S.m); if (S.hist.length > 120) S.hist.shift();
   S.fut = []; S.m = next;
@@ -95,6 +97,7 @@ function commit(next, opt) {
 }
 // opt.msg: 성공했을 때 상태줄에 쓸 HTML(또는 그것을 돌려주는 함수)
 function modify(fn, opt) {
+  RES.settle();
   opt = opt || {};
   const c = MOL.clone(S.m), r = fn(c);
   if (!r || !r.ok) { status(() => esc(r && (r.msg || r.code) ? engText(r) : t('st.cantChange')), 'warn'); return false; }
@@ -103,9 +106,10 @@ function modify(fn, opt) {
   if (opt.msg) status(opt.msg, 'good');
   return true;
 }
-function undo() { if (!S.hist.length) return; S.fut.push(S.m); S.m = S.hist.pop(); S.measure = []; S.sel = -1; S.rotBond = -1; S.selBond = -1; refresh(false, true); }
-function redo() { if (!S.fut.length) return; S.hist.push(S.m); S.m = S.fut.pop(); S.measure = []; S.sel = -1; S.rotBond = -1; S.selBond = -1; refresh(false, true); }
+function undo() { if (!S.hist.length) return; RES.settle(); S.fut.push(S.m); S.m = S.hist.pop(); S.measure = []; S.sel = -1; S.rotBond = -1; S.selBond = -1; refresh(false, true); }
+function redo() { if (!S.fut.length) return; RES.settle(); S.hist.push(S.m); S.m = S.fut.pop(); S.measure = []; S.sel = -1; S.rotBond = -1; S.selBond = -1; refresh(false, true); }
 function loadMol(m, opt) {
+  RES.settle();
   opt = opt || {};
   if (S.m.atoms.length) { S.hist.push(S.m); S.fut = []; }
   S.m = m; S.sel = -1; S.selBond = -1; S.rotBond = -1; S.measure = []; S.hl = new Set(); S.hlKey = null;
@@ -388,6 +392,7 @@ function syncViewer() {
   const nm = S.an && S.an.name;
   V.chainNo = nm && nm.ok && nm.chain ? new Map(nm.chain.map((a, i) => [a, i + 1])) : null;
   cv.classList.toggle('aim', S.tool !== 'select');
+  RES.decorate();   // 계산 결과 위에 그리는 것(화살표·전하·표면): 지금 분자가 결과 구조일 때만
   const cap = $('#vcap');
   if (V.labels === 'chain' && !V.chainNo) { cap.hidden = false; cap.textContent = t('cap.noChain'); }
   else if (S.an && S.an.rings.some(r => r.shape)) { const r = S.an.rings.find(x => x.shape); cap.hidden = false; cap.textContent = t('cap.ring', { n: r.size, shape: t('shape.' + r.shape.key) }); }
@@ -398,6 +403,7 @@ function syncViewer() {
 function refresh(fit, check) {
   S.an = S.m.atoms.length ? MOL.analyze(S.m) : null;
   if (S.sel >= S.m.atoms.length) S.sel = -1;
+  RES.decorate();   // 화면 맞추기(fit)가 지금 분자의 것만 보도록 결과 표시를 먼저 정한다
   V.setMol(S.m, fit);
   if (check) checkIso();
   renderHead(); renderSide(); renderRotbar(); syncViewer();
@@ -441,6 +447,7 @@ const baseName = () => { const n = S.an && S.an.name && S.an.name.ok ? S.an.name
 let saveFmt = 'gjf';
 function openSave() {
   if (!S.m.atoms.length) { toast(t('toast.nothingSave')); return; }
+  RES.settle();
   const q = S.m.atoms.reduce((s, a) => s + (a.q || 0), 0);
   // 계산 결과의 구조면 그 계산의 전하·다중도를 쓴다(이온·라디칼)
   const rq = RES.live() && S.res.charge != null ? S.res : null;
@@ -470,7 +477,11 @@ function readV1(name, tx) {
   if (/V2000/.test(tx.split(/\r?\n/)[3] || '')) return MOL.fromMOL(tx);
   return MOL.fromGJF(tx);
 }
-const RES = createResults({ S, V, MOL, $, esc, fmt, status, toast, engText, loadMol, renderSide, syncViewer, readV1 });
+// 결과의 단계 구조를 바꿨을 때: 분석(시스/트랜스·고리 모양 등)을 지금 좌표로 다시
+function reanalyze() { S.an = S.m.atoms.length ? MOL.analyze(S.m) : null; renderHead(); }
+// 계산 작업자: 격자·등치면·ESP, MO 계수 검사·전하·쌍극자 (worker/qc.js)
+const compute = createCompute();
+const RES = createResults({ S, V, MOL, $, esc, fmt, status, toast, engText, loadMol, renderSide, syncViewer, readV1, compute, reanalyze });
 
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click', e => {
@@ -520,14 +531,25 @@ document.addEventListener('submit', e => {
   const s = $('#smiIn').value.trim(); if (!s) return;
   try { loadMol(MOL.fromSmiles(s)); status(() => t('st.smiles', { s: esc(s) }), 'good'); } catch (err) { status(() => esc(engText(err)), 'warn'); }
 });
-$('#rotbar').addEventListener('pointerdown', e => { if (e.target.id === 'rot') { S.hist.push(MOL.clone(S.m)); S.fut = []; } });
+// 회전 막대: 처음 움직일 때 지금 분자를 기록에 넣고 복사본을 돌린다
+// (계산 결과 구조 S.resMol을 제자리에서 바꾸지 않게. 키보드로 움직여도 기록된다)
+let rotEdit = false;
 $('#rotbar').addEventListener('input', e => {
   if (e.target.id !== 'rot') return;
+  if (!rotEdit) {
+    RES.settle();
+    S.hist.push(S.m); if (S.hist.length > 120) S.hist.shift();
+    S.fut = []; S.m = MOL.clone(S.m); V.setMol(S.m, false); rotEdit = true;
+  }
   const v = +e.target.value; MOL.setTorsion(S.m, S.rotBond, v);
   $('#rotv').textContent = v + '°';
   V.porbCache = null; V.draw();
 });
-$('#rotbar').addEventListener('change', e => { if (e.target.id === 'rot') { S.an = MOL.analyze(S.m); renderHead(); renderSide(); syncViewer(); } });
+$('#rotbar').addEventListener('change', e => {
+  if (e.target.id !== 'rot') return;
+  rotEdit = false; S.an = MOL.analyze(S.m); renderHead(); renderSide(); syncViewer();
+  $('[data-act="undo"]').disabled = !S.hist.length; $('[data-act="redo"]').disabled = !S.fut.length;
+});
 $('#showH').addEventListener('change', e => { V.showH = e.target.checked; V.draw(); });
 $('#porb').addEventListener('change', e => { V.porb = e.target.checked; V.porbCache = null; V.draw(); if (V.porb) status(() => t('st.porb')); });
 $('#labels').addEventListener('change', e => { V.labels = e.target.value; syncViewer(); });
@@ -558,6 +580,4 @@ loadMol(MOL.fromSmiles('C/C=C\\C'), { lib: { g: start, i: DATA.LIB[start].items.
 S.hist = [];
 refresh(true);
 toolHint();
-// 계산 작업자 (M0: 뼈대만. 무거운 계산이 생기면 여기로 보낸다)
-const compute = createCompute();
 window.MLAB = { S, V, MOL, R3, compute, refresh, RES, i18n: { t, lang, setLang } };   // 콘솔에서 살펴보기용

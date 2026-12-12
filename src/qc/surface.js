@@ -104,6 +104,36 @@ export function sampler(grid) {
 }
 
 // 넓이(bohr²)와 부피 검사용: 닫힌 면이면 발산 정리로 부피를 구할 수 있다
+// 안쪽을 향한 작은 닫힌 조각(둘레보다 값이 낮은 빈 구멍)을 뺀다. 이어진 조각마다 부호 있는 부피를 재서
+// 음수(법선이 안쪽 = 빈 공간을 둘러싼 면)이고 꼭짓점이 전체의 20% 미만인 조각만 뺀다(격자 가장자리에 잘린 큰 면은 남긴다).
+// 밀도 표면에서 ECP 원자(원자가 전자 밀도가 핵에서 0에 가까움)의 핵 둘레에 생기는 작은 공이 그런 조각이다:
+// 핵에 아주 가까워 ESP가 수만 kcal/mol로 튄다.  → { pos, nrm, idx, dropped }
+export function dropCavities(m) {
+  const nv = m.pos.length / 3, I = m.idx, up = new Int32Array(nv);
+  for (let i = 0; i < nv; i++) up[i] = i;
+  const find = x => { while (up[x] !== x) { up[x] = up[up[x]]; x = up[x]; } return x; };
+  const join = (a, b) => { a = find(a); b = find(b); if (a !== b) up[a] = b; };
+  for (let t = 0; t < I.length; t += 3) { join(I[t], I[t + 1]); join(I[t + 1], I[t + 2]); }
+  const vol = new Map(), cnt = new Map(), p = m.pos;
+  for (let i = 0; i < nv; i++) { const r = find(i); cnt.set(r, (cnt.get(r) || 0) + 1); }
+  for (let t = 0; t < I.length; t += 3) {
+    const a = 3 * I[t], b = 3 * I[t + 1], c = 3 * I[t + 2], r = find(I[t]);
+    const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+    vol.set(r, (vol.get(r) || 0) + (p[a] * (uy * vz - uz * vy) + p[a + 1] * (uz * vx - ux * vz) + p[a + 2] * (ux * vy - uy * vx)) / 6);
+  }
+  const drop = new Set([...vol].filter(([r, v]) => v < 0 && cnt.get(r) < 0.2 * nv).map(([r]) => r));
+  if (!drop.size) return { pos: m.pos, nrm: m.nrm, idx: m.idx, dropped: 0 };
+  const map = new Int32Array(nv).fill(-1);
+  let k = 0;
+  for (let i = 0; i < nv; i++) if (!drop.has(find(i))) map[i] = k++;
+  const pos = new Float32Array(3 * k), nrm = new Float32Array(3 * k);
+  for (let i = 0; i < nv; i++) if (map[i] >= 0) for (let d = 0; d < 3; d++) { pos[3 * map[i] + d] = m.pos[3 * i + d]; nrm[3 * map[i] + d] = m.nrm[3 * i + d]; }
+  const keep = [];
+  for (let t = 0; t < I.length; t += 3) if (map[I[t]] >= 0) keep.push(map[I[t]], map[I[t + 1]], map[I[t + 2]]);
+  const idx = Uint32Array.from(keep);
+  return { pos, nrm, idx, dropped: drop.size };
+}
+
 export function meshStats(m) {
   let area = 0, vol = 0;
   const p = m.pos, I = m.idx;
