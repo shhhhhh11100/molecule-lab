@@ -8,6 +8,7 @@ import * as Q from '../src/qc/index.js';
 import { parseCube } from '../src/qc/cube.js';
 import { parseMolden } from '../src/qc/molden.js';
 import { parseFchk } from '../src/qc/fchk.js';
+import { kabsch, rmsdOf } from '../src/qc/align.js';
 import * as M from '../src/engine/index.js';
 import { en } from '../src/i18n/en.js';
 import { fill } from '../src/i18n/index.js';
@@ -53,6 +54,13 @@ export default async function ({ ok }) {
     ok(r.vib.modes.length === 54 && r.vib.modes[0].length === 60 && near(r.vib.modes[0][2], -0.08074, 1e-5), 'gaussian HP normal modes');
     ok(r.vib.sym[0] === 'AU' && near(r.energy.zpeCorr, 0.177132) && near(r.energy.g, -382.164915), 'gaussian symmetry labels and thermochemistry');
     ok(r.charges.apt && near(r.charges.apt[0], 0.02151), 'gaussian APT charges');
+  }
+  {
+    // opt 다음 freq를 한 파일에 이어 쓴 Link1 작업(--Link1--): 같은 구조는 한 단계, 최적화는 그대로, 정상 종료 두 번
+    const r = Q.parseResult('dvb_opt_freq.log', read('cclib/Gaussian16/dvb_gopt.out') + read('cclib/Gaussian16/dvb_ir.out'));
+    ok(r.frames.length === 5 && r.opt && r.opt.converged && r.stationary == null, 'gaussian Link1 opt+freq: 5 steps, optimization kept');
+    ok(r.vib && r.vib.freq.length === 54 && r.vib.modes.length === 54 && r.normal === true && !r.warnings.length, 'gaussian Link1 opt+freq: 54 modes, normal termination');
+    ok(r.route === '#p b3lyp/sto-3g opt' && r.method === 'B3LYP' && r.basisSet === 'STO-3G', 'gaussian Link1: route of the first job');
   }
   {
     const r = parse('cclib/Gaussian16/water_mp2.log');
@@ -154,6 +162,27 @@ export default async function ({ ok }) {
     const txt = 'title\nMO\n -1  0.0 0.0 0.0\n-2 0.5 0 0\n-2 0 0.5 0\n-2 0 0 0.5\n 1 1.0 0 0 0\n 2 7 8\n' + Array.from({ length: 16 }, (_, i) => (i % 2 ? -1 : 1) * (i + 1) * 1e-3).join(' ') + '\n';
     const m = parseCube(txt, 'x.cube');
     ok(m.grids.length === 2 && m.grids[0].mo === 7 && m.grids[1].mo === 8 && near(m.grids[0].values[1], 0.003) && near(m.grids[0].axes[0][0], 0.5 / Q.BOHR), 'cube in Å with two MOs');
+  }
+  // ---- 좌표계: 앞 단계는 마지막 구조에 겹쳐 두고, 다른 방향으로 적힌 덧붙임 파일은 돌려서 합친다 ----
+  {
+    const r = parse('cclib/Gaussian16/dvb_gopt.out'), last = r.frames[r.frames.length - 1].p;
+    ok(r.frames.slice(0, -1).every(f => Math.abs(kabsch(f.p, last).rmsd - rmsdOf(f.p, last)) < 1e-6), 'optimization steps are superposed on the final structure');
+    ok(r.atoms.every((a, i) => a.p.every((x, d) => x === last[i][d])), 'final structure is never moved');
+    // cube를 일부러 돌리고 옮긴 뒤 Molden과 합치면 격자가 Molden 좌표계로 돌아온다
+    const T0 = { R: [[0.36, 0.48, -0.8], [-0.8, 0.6, 0], [0.48, 0.64, 0.6]], cp: [0, 0, 0], cq: [1.5, -0.7, 2.2] };
+    const cube = parse('pyscf/h2co_homo.cube'), g0 = cube.grids[0], moved = Q.moveResult(parse('pyscf/h2co_homo.cube'), T0);
+    ok(Math.abs(moved.grids[0].origin[0] - g0.origin[0]) > 0.1, 'test cube was really moved');
+    const { res, extra } = Q.mergeResults([parse('pyscf/h2co_cart.molden'), moved]);
+    const back = res.grids[0];
+    ok(!extra.length && back.origin.every((x, d) => near(x, g0.origin[d], 1e-6)) && back.axes.every((a, k) => a.every((x, d) => near(x, g0.axes[k][d], 1e-9))), 'rotated cube is moved back onto the Molden frame');
+    // 구조가 다른 cube는 합치지 않는다
+    const bent = parse('pyscf/h2co_homo.cube'); bent.atoms[2].p[1] += 0.15;
+    const m2 = Q.mergeResults([parse('pyscf/h2co_cart.molden'), bent]);
+    ok(m2.extra.length === 1 && m2.extra[0].why === 'geomDiffers' && !m2.res.grids.length, 'cube from another geometry is not merged');
+    // 원자 수를 아는 결과(전하)에 원자 수가 다른 파일은 합치지 않는다
+    const xb = parse('cclib/XTB6.6.1/dvb_opt/dvb_opt.out'); xb.atoms = null; xb.frames.forEach(f => { f.p = null; });
+    const m3 = Q.mergeResults([xb, parse('pyscf/h2co_homo.cube')]);
+    ok(Q.atomCount(xb) === 20 && m3.extra.length === 1 && !m3.res.atoms, 'file with another atom count is not merged into a result without coordinates');
   }
   // ---- 줄 끝 CRLF ----
   {

@@ -104,6 +104,22 @@ export default async function ({ ok }) {
     ok(used.size > 100 && !miss.length, `literal keys used in code exist (${used.size}) · missing ${miss.join(' ')}`);
   }
 
+  // ---- 계산 결과: 경고 코드와 파일 형식은 화면이 t('res.warn.' + code), t('fmt.' + format)로 꺼낸다 → 소스에서 모아 두 표에 있는지 ----
+  {
+    const warns = new Set(), fmts = new Set();
+    for (const d of ['src/qc', 'src/app']) for (const f of readdirSync(join(root, d)).filter(f => f.endsWith('.js'))) {
+      const s = read(d + '/' + f);
+      for (const m of s.matchAll(/\bwarn\(\s*[\w.]+\s*,\s*'(\w+)'/g)) warns.add(m[1]);
+      for (const m of s.matchAll(/\bnewResult\(\s*'(\w+)'/g)) fmts.add(m[1]);
+      for (const m of s.matchAll(/\.format\s*=\s*'(\w+)'/g)) fmts.add(m[1]);
+    }
+    const keys = [...[...warns].map(c => 'res.warn.' + c), ...[...fmts].map(c => 'fmt.' + c)];
+    const miss = keys.filter(k => !(k in ko) || !(k in en));
+    const stale = Object.keys(ko).filter(k => (k.startsWith('res.warn.') || k.startsWith('fmt.')) && !keys.includes(k));
+    ok(warns.size >= 7 && fmts.size >= 9 && !miss.length, `result warning codes (${warns.size}) and formats (${fmts.size}) have text · missing ${miss.join(' ')}`);
+    ok(!stale.length, 'no warning or format text without a code · ' + stale.join(' '));
+  }
+
   // ---- 엔진 메시지 코드: 소스의 모든 코드에 영어 문장이 있고, 남는 영어 문장이 없다 ----
   const codes = new Map();
   {

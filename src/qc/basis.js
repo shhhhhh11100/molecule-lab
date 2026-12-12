@@ -9,7 +9,7 @@
    정규화: 원시 함수는 x^l 꼴이 1이 되게, 묶음(contraction)도 다시 1로. Cartesian 함수는 성분마다 따로 1로(cartNorm 'each',
    Molden·PySCF·fchk 관례). 다른 관례(모든 성분이 x^l의 정규화 상수를 같이 쓰는 'xl')도 고를 수 있다 — 읽은 MO가
    정규 직교가 아니면 앱이 다른 쪽을 시험한다(qc/ints.js orthoCheck). */
-import { fail } from './util.js';
+import { engineError } from '../engine/errors.js';   // util.js(주기율표)를 끌어오지 않게: 계산 작업자 번들을 가볍게
 
 const fact = n => { let r = 1; for (let k = 2; k <= n; k++) r *= k; return r; };
 const dfact = n => { let r = 1; for (let k = n; k > 1; k -= 2) r *= k; return r; };   // n!!, (−1)!! = 1
@@ -28,7 +28,7 @@ export const cartOrder = (l, order) => (l === 4 && order === 'fchk' ? ORD_G_FCHK
 export const mOrder = l => { const m = [0]; for (let k = 1; k <= l; k++) m.push(k, -k); return m; };
 
 export function makeShell(atom, c, l, pure, exps, coefs, order) {
-  if (!(l >= 0 && l <= MAXL)) throw fail(`l = ${l}인 껍질은 아직 다룰 수 없어요 (g 함수, l = 4까지)`, 'qcShell', { l });
+  if (!(l >= 0 && l <= MAXL)) throw engineError(`l = ${l}인 껍질은 아직 다룰 수 없어요 (g 함수, l = 4까지)`, 'qcShell', { l });
   pure = !!pure && l >= 2;
   return { atom, c: [+c[0], +c[1], +c[2]], l, pure, exps: Float64Array.from(exps), coefs: Float64Array.from(coefs), order: order || 'molden', nf: pure ? 2 * l + 1 : (l + 1) * (l + 2) / 2 };
 }

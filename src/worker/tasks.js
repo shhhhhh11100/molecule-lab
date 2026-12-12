@@ -1,7 +1,11 @@
 /* worker/tasks.js — 작업자가 할 수 있는 일: 이름 → (args, ctx) => 결과(또는 Promise)
    args와 결과는 structuredClone 되는 값만(함수·DOM 안 됨). 분자는 { atoms, bonds } 그대로 보내면 된다.
-   M0에는 뼈대를 시험하는 작업만 있다. 무거운 계산(형태 찾기, 힘장 최적화 등)은 다음 마일스톤에서 여기에 더한다 */
+   M0: 뼈대를 시험하는 작업. M1: 계산 결과 파일의 격자·등치면·ESP·전하·쌍극자(worker/qc.js) */
+import { QC_TASKS } from './qc.js';
+
 export const TASKS = {
+  ...QC_TASKS,
+
   // 왕복 확인: 받은 값을 그대로 돌려준다
   ping: args => ({ echo: args === undefined ? null : args }),
 

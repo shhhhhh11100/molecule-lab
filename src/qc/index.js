@@ -2,7 +2,10 @@
      detect(name, text) → 'gaussian' | 'fchk' | 'cube' | 'orca' | 'xtb' | 'molden' | 'vibspectrum' | 'xyz' | 'mol' | 'gjf' | null
      parseResult(name, text) → result (qc/util.js newResult 모양) 또는 null(v1 구조 파일: xyz 한 구조, mol, gjf)
      mergeResults([result…]) → { res, extra } : 원자가 같은 파일끼리 합친다(xtb 화면 출력 + xtbopt.log + g98.out, fchk + cube …)
-     resultMol(res, frame) → { atoms, bonds } (결합은 거리로 추정, 여러 단계에서도 같은 결합을 쓴다) */
+     resultMol(res, frame) → { atoms, bonds } (결합은 거리로 추정, 여러 단계에서도 같은 결합을 쓴다)
+   좌표계: 결과의 좌표계는 주 파일의 것(마지막 구조는 절대 돌리지 않는다). 앞 단계 구조는 마지막 구조에 겹쳐 둔다
+     (Gaussian의 Standard orientation은 단계마다 축이 뒤집힐 수 있어서). 다른 방향으로 적힌 덧붙임 파일(cube, 진동, 궤적)은
+     겹치는 회전으로 옮기고, MO 계수는 돌릴 수 없으므로 moFrame.T(기저 함수 좌표계 → 결과 좌표계)를 적어 두고 격자를 거꾸로 옮겨 계산한다. */
 import { lines, nums, num, newResult, atomsOf, fail, warn, sym, zOf, sameGeom, KCAL, EV, DEBYE, BOHR, homoIndex } from './util.js';
 import { parseGaussian } from './gaussian.js';
 import { parseFchk } from './fchk.js';
@@ -10,6 +13,7 @@ import { parseCube } from './cube.js';
 import { parseOrca } from './orca.js';
 import { parseXtb, parseVibSpectrum } from './xtb.js';
 import { parseMolden } from './molden.js';
+import { kabsch, apply, rotate, rmsdOf, compose } from './align.js';
 import { perceive } from '../engine/io.js';
 import { newMol, addAtom } from '../engine/mol.js';
 
@@ -92,7 +96,40 @@ function finish(r) {
   if (r.atoms && r.frames.length && r.frames.every(f => !f.p)) r.frames[r.frames.length - 1].p = r.atoms.map(a => a.p.slice());
   if (r.atoms && !r.frames.length) r.frames.push({ p: r.atoms.map(a => a.p.slice()), e: r.energy.total != null ? r.energy.total : null, conv: null });
   if (r.atoms) for (const k of Object.keys(r.charges)) if (r.charges[k].length !== r.atoms.length) delete r.charges[k];
+  if (r.mo && r.atoms && !r.moFrame) r.moFrame = { atoms: r.atoms.map(a => a.p.slice()), T: null };
+  alignFrames(r);
   return r;
+}
+
+// 앞 단계 구조를 마지막 구조에 겹친다(마지막은 그대로). 성질이 앞 단계에서 찍혔으면(propFrame) 쌍극자도 같이 돌린다
+function alignFrames(r) {
+  const fr = r.frames, last = fr.length && fr[fr.length - 1].p;
+  if (!last || fr.length < 2) return;
+  fr.forEach((f, k) => {
+    if (k === fr.length - 1 || !f.p || f.p.length !== last.length || f.aligned) return;
+    const T = kabsch(f.p, last);
+    f.p = f.p.map(p => apply(T, p)); f.aligned = true;
+    if (k === r.propFrame && r.dipole && !r.dipole.aligned) r.dipole = { ...r.dipole, v: rotate(T.R, r.dipole.v), aligned: true };
+  });
+}
+
+// 같은 원자의 두 구조 비교: 그대로 같으면 'same', 돌리고 옮겨 같으면 변환 T(from → to), 구조가 다르면 null
+export const SAME_TOL = 1e-3, ALIGN_TOL = 0.02;   // Å (파일마다 좌표 자릿수가 달라 조금 넉넉히)
+export function frameMatch(from, to) {
+  if (rmsdOf(from, to) < SAME_TOL) return 'same';
+  const T = kabsch(from, to);
+  return T.rmsd < ALIGN_TOL ? T : null;
+}
+// 덧붙임 결과의 공간 값(좌표, 진동 모드, 쌍극자, 격자)을 변환 T로 옮긴다. MO는 moFrame.T에 이어 둔다
+export function moveResult(o, T) {
+  const mv = p => apply(T, p), rot = v => rotate(T.R, v);
+  if (o.atoms) o.atoms = o.atoms.map(a => ({ ...a, p: mv(a.p) }));
+  o.frames = o.frames.map(f => (f.p ? { ...f, p: f.p.map(mv) } : f));
+  if (o.vib && o.vib.modes) o.vib = { ...o.vib, modes: o.vib.modes.map(m => { const out = new Float64Array(m.length); for (let i = 0; i < m.length; i += 3) { const v = rot([m[i], m[i + 1], m[i + 2]]); out[i] = v[0]; out[i + 1] = v[1]; out[i + 2] = v[2]; } return out; }) };
+  if (o.dipole) o.dipole = { ...o.dipole, v: rot(o.dipole.v) };
+  o.grids = o.grids.map(g => ({ ...g, origin: mv(g.origin.map(x => x * BOHR)).map(x => x / BOHR), axes: g.axes.map(rot) }));
+  if (o.moFrame) o.moFrame = { ...o.moFrame, T: compose(T, o.moFrame.T) };
+  return o;
 }
 
 const sameAtoms = (a, b) => a && b && a.length === b.length && a.every((x, i) => x.z === b[i].z);
@@ -108,6 +145,14 @@ export function mergeResults(list) {
   const withP = f => f.filter(x => x.p).length;
   for (const o of rs.slice(1)) {
     if (res.atoms && o.atoms && !sameAtoms(res.atoms, o.atoms)) { extra.push(o); continue; }
+    const nBase = atomCount(res), nO = atomCount(o);
+    if (!res.atoms && nBase != null && nO != null && nBase !== nO) { extra.push(o); continue; }
+    // 좌표계: 덧붙임 파일의 구조를 주 파일의 (마지막) 구조에 맞춘다. 구조 자체가 다르면 합치지 않는다
+    if (res.atoms && o.atoms) {
+      const m = frameMatch(o.atoms.map(a => a.p), res.atoms.map(a => a.p));
+      if (!m) { o.why = 'geomDiffers'; extra.push(o); continue; }
+      if (m !== 'same') moveResult(o, m);
+    }
     res.files.push(...o.files);
     if (!res.atoms && o.atoms) res.atoms = o.atoms.map(a => ({ ...a, p: a.p.slice() }));
     // 단계: 좌표 있는 단계가 더 많은 쪽을 쓴다(xtb: 화면 출력의 에너지·기울기 + xtbopt.log의 좌표)
@@ -127,7 +172,7 @@ export function mergeResults(list) {
       } else if (!res.vib.modes && o.vib.modes) res.vib = o.vib;
     }
     if (!res.orbitals && o.orbitals) res.orbitals = o.orbitals;
-    if (!res.mo && o.mo) { res.mo = o.mo; res.basis = o.basis; res.density = o.density; }
+    if (!res.mo && o.mo) { res.mo = o.mo; res.basis = o.basis; res.density = o.density; res.moFrame = o.moFrame; if (!res.zeff && o.zeff) res.zeff = o.zeff; }
     if (!res.dipole && o.dipole) res.dipole = o.dipole;
     for (const k of Object.keys(o.charges || {})) if (!res.charges[k]) res.charges[k] = o.charges[k];
     for (const k of Object.keys(o.energy || {})) if (res.energy[k] == null) res.energy[k] = o.energy[k];
