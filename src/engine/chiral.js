@@ -36,13 +36,36 @@ export function invertCenter(m, c, A) {
   A = A || adj(m);
   const free = [];
   for (const n of A[c]) { const b = branch(A, c, n.j); if (b) free.push({ j: n.j, atoms: b }); }
-  if (free.length < 2) return false;
+  if (free.length === 1) {
+    // 접합 고리의 중심: 고리 쪽 이웃 셋이 만드는 평면 너머로 중심과 남은 치환기를 옮긴다
+    const [p, q, r] = A[c].map(n => n.j).filter(j => j !== free[0].j).map(j => m.atoms[j].p);
+    if (!r) return false;
+    const n = norm(cross(sub(q, p), sub(r, p)));
+    for (const i of [c, ...free[0].atoms]) m.atoms[i].p = sub(m.atoms[i].p, mul(n, 2 * dot(sub(m.atoms[i].p, p), n)));
+    return true;
+  }
+  if (!free.length) return false;
   free.sort((x, y) => x.atoms.length - y.atoms.length);
   const [x, y] = free, O = m.atoms[c].p;
   const u = norm(sub(m.atoms[x.j].p, O)), v = norm(sub(m.atoms[y.j].p, O));
   let ax = add(u, v); ax = len(ax) > 1e-4 ? norm(ax) : perp(u);
   for (const i of [...x.atoms, ...y.atoms]) m.atoms[i].p = add(O, rotAxis(sub(m.atoms[i].p, O), ax, Math.PI));
   return true;
+}
+// 거의 평평하게 놓인 중심(접합 고리): 고리 밖 치환기를 평면 위나 아래로 세워 원하는 부호로
+function liftBranch(m, r, A) {
+  const out = A[r.c].map(n => ({ j: n.j, atoms: branch(A, r.c, n.j) })).filter(x => x.atoms).sort((a, b) => a.atoms.length - b.atoms.length)[0];
+  if (!out) return false;
+  const O = m.atoms[r.c].p, [p, q] = A[r.c].map(n => n.j).filter(j => j !== out.j).map(j => sub(m.atoms[j].p, O));
+  const n = norm(cross(p, q)), from = m.atoms[out.j].p.slice();
+  for (const side of [1, -1]) {
+    const move = sub(add(O, mul(n, side * 1.1)), m.atoms[out.j].p);
+    for (const i of out.atoms) m.atoms[i].p = add(m.atoms[i].p, move);
+    if (Math.sign(parity(m, r.c, r.nb)) === r.s) return true;
+  }
+  const back = sub(from, m.atoms[out.j].p);
+  for (const i of out.atoms) m.atoms[i].p = add(m.atoms[i].p, back);
+  return false;
 }
 // 지금 모양의 배열 부호를 기록: [{ c, nb, s }] (거의 평평하면 뺀다)
 export function recordParity(m) {
@@ -57,6 +80,10 @@ export function recordParity(m) {
 export function restoreParity(m, list) {
   const A = adj(m);
   let changed = false;
-  for (const r of list) if (Math.sign(parity(m, r.c, r.nb)) !== r.s) changed = invertCenter(m, r.c, A) || changed;
+  for (const r of list) {
+    const v = parity(m, r.c, r.nb);
+    if (Math.abs(v) <= 0.3) changed = liftBranch(m, r, A) || changed;
+    else if (Math.sign(v) !== r.s) changed = invertCenter(m, r.c, A) || changed;
+  }
   return changed;
 }

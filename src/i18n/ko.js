@@ -40,7 +40,7 @@ export const ko = {
   'side.aria': '분석과 학습',
   'side.tabs': '오른쪽 칸',
   'tab.ana': '분석',
-  'tab.lib': '22장 도감',
+  'tab.lib': '도감',
   'tab.iso': '이성질체 찾기',
   'tab.res': '계산 결과',
 
@@ -127,7 +127,7 @@ export const ko = {
 
   // 분석 칸
   'ana.startTitle': '시작하기',
-  'ana.startBody': '왼쪽에서 <b>C</b>를 고르고 가운데 빈 곳을 누르면 메테인이 생겨요. 흰 공(수소)을 누를 때마다 탄소가 이어져요. 또는 <button class="link" data-tab="lib">22장 도감</button>에서 분자를 골라 보세요.',
+  'ana.startBody': '왼쪽에서 <b>C</b>를 고르고 가운데 빈 곳을 누르면 메테인이 생겨요. 흰 공(수소)을 누를 때마다 탄소가 이어져요. 또는 <button class="link" data-tab="lib">도감</button>에서 분자를 골라 보세요.',
   'ana.name': '이름',
   'ana.nameTag': 'IUPAC · 22장 규칙',
   'ana.alt': '다른 이름 · <b>{a}</b> ({b})',

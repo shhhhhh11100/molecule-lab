@@ -14,7 +14,9 @@ export function adj(m) {
 export function usedValence(m, A, i) {
   let s = 0, nar = 0;
   for (const n of A[i]) { if (n.o === 1.5) nar++; else s += n.o; }
-  return s + (nar ? nar + 1 : 0);
+  // 방향족 고리의 피롤형 N, 퓨란·싸이오펜의 O·S는 비공유 전자쌍을 내놓아 이중 결합 몫이 없다
+  const a = m.atoms[i], donor = nar >= 2 && ((a.el === 'N' && !a.q && A[i].length === 3) || ((a.el === 'O' || a.el === 'S') && A[i].length === 2));
+  return s + (nar ? nar + (donor ? 0 : 1) : 0);
 }
 export const isH = (m, i) => m.atoms[i].el === 'H';
 export const hCount = (m, A, i) => A[i].filter(n => isH(m, n.j)).length;

@@ -4,7 +4,7 @@ import { bondLen } from './elements.js';
 import { bondIndex, adj, isH, hyb, components } from './mol.js';
 import { rings } from './rings.js';
 import { TET, slotDirs, anyDir, sideOf } from './geom.js';
-import { restoreParity } from './chiral.js';
+import { restoreParity, recordParity } from './chiral.js';
 import { clean } from './clean.js';
 import { parseSmiles } from './smiles.js';
 
@@ -117,8 +117,9 @@ export function embed(m, opt) {
     xoff = mx;
   }
   for (const s of opt.stereo || []) setCisTrans(m, s.a, s.b, s.x, s.y, s.trans, A);
-  if (opt.chiral && opt.chiral.length) restoreParity(m, opt.chiral);
-  if (!opt.noClean) clean(m);
+  // 접합 중심을 옮기면 이웃 중심이 뒤집힐 수 있어 바뀌지 않을 때까지
+  if (opt.chiral && opt.chiral.length) for (let t = 0; t < 4 && restoreParity(m, opt.chiral); t++);
+  if (!opt.noClean) clean(m, { chiral: opt.chiral && opt.chiral.length ? [...opt.chiral, ...recordParity(m).filter(r => !opt.chiral.some(c => c.c === r.c))] : undefined });
   return m;
 }
 export function setCisTrans(m, a, b, x, y, trans, A) {

@@ -41,7 +41,7 @@ export const en = {
   'side.aria': 'Analysis and study',
   'side.tabs': 'Side panel',
   'tab.ana': 'Analysis',
-  'tab.lib': 'Ch. 22 library',
+  'tab.lib': 'Library',
   'tab.iso': 'Isomer hunt',
   'tab.res': 'Results',
 
@@ -128,7 +128,7 @@ export const en = {
 
   // analysis panel
   'ana.startTitle': 'Getting started',
-  'ana.startBody': 'Pick <b>C</b> on the left and click the empty middle area to make methane. Every click on a white ball (hydrogen) adds a carbon. Or choose a molecule from the <button class="link" data-tab="lib">Ch. 22 library</button>.',
+  'ana.startBody': 'Pick <b>C</b> on the left and click the empty middle area to make methane. Every click on a white ball (hydrogen) adds a carbon. Or choose a molecule from the <button class="link" data-tab="lib">library</button>.',
   'ana.name': 'Name',
   'ana.nameTag': 'IUPAC · Ch. 22 rules',
   'ana.alt': 'Also called · <b>{a}</b> ({b})',

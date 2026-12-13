@@ -1,5 +1,5 @@
 /* clean.js — 구조 정리: 결합 길이·결합각(1-3 거리)·이중 결합 평면·겹침을 맞추는 간단한 역장 */
-import { DEG, dihedral } from './vec.js';
+import { DEG, dihedral, dot, cross } from './vec.js';
 import { EL, bondLen } from './elements.js';
 import { PT } from './ptable.js';
 const vdw = el => (EL[el] ? EL[el].rv : PT[el] ? PT[el].rv : 1.6);
@@ -7,14 +7,14 @@ import { adj, hyb } from './mol.js';
 import { TET } from './geom.js';
 import { recordParity, restoreParity } from './chiral.js';
 
-// 구조 정리. 거리 항만 있는 역장이라 사면체 배열(R/S)이 뒤집힐 수 있어, 뒤집힌 중심은 되돌리고 다시 정리한다
+// 구조 정리. 거리 항만으로는 사면체 배열(R/S)이 뒤집힐 수 있어, 지킬 중심(opt.chiral, 없으면 지금 모양)에 부호 구속 항을 더한다
 export function clean(m, opt) {
-  const keep = recordParity(m);
-  let E = relax(m, opt);
-  for (let t = 0; t < 3 && restoreParity(m, keep); t++) E = relax(m, opt);
+  const keep = (opt && opt.chiral) || recordParity(m);
+  let E = relax(m, opt, keep);
+  for (let t = 0; t < 3 && restoreParity(m, keep); t++) E = relax(m, opt, keep);
   return E;
 }
-function relax(m, opt) {
+function relax(m, opt, keep) {
   opt = opt || {};
   const N = m.atoms.length; if (N < 2) return 0;
   const A = adj(m), key = (i, j) => (i < j ? i * N + j : j * N + i);
@@ -59,6 +59,14 @@ function relax(m, opt) {
     };
     for (const t of T) term(t[0], t[1], t[2], t[3]);
     for (const r of R) term(r[0], r[1], r[2], 0.5, true);
+    // 배열 구속: 부호가 맞고 충분히 입체적이면 0
+    for (const k of keep) {
+      const o = P[k.c], u = k.nb.map(j => [P[j][0] - o[0], P[j][1] - o[1], P[j][2] - o[2]]);
+      const g = [cross(u[1], u[2]), cross(u[2], u[0]), cross(u[0], u[1])], short = 1.2 - k.s * dot(u[0], g[0]);
+      if (short <= 0) continue;
+      E += short * short;
+      if (G) k.nb.forEach((j, t) => { for (let x = 0; x < 3; x++) { const d = -2 * short * k.s * g[t][x]; G[j][x] += d; G[k.c][x] -= d; } });
+    }
     return E;
   };
   let G = P.map(() => [0, 0, 0]), E = energy(P, G), step = 0.05;

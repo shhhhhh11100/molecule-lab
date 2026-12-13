@@ -317,7 +317,8 @@ function renderLib() {
 }
 function loadLib(gi, ii) {
   const it = DATA.LIB[gi].items[ii];
-  try { loadMol(MOL.fromSmiles(it.s, it.boat ? { boat: true, noClean: true } : undefined), { lib: { g: gi, i: ii } }); status(() => t('st.loaded', { name: `<b>${esc(itemName(it))}</b>` })); }
+  try { const m = MOL.fromSmiles(it.s, it.boat ? { boat: true, noClean: true } : undefined);
+    loadMol(it.chair ? MOL.relaxedChair(m) : m, { lib: { g: gi, i: ii } }); status(() => t('st.loaded', { name: `<b>${esc(itemName(it))}</b>` })); }
   catch (e) { status(() => esc(engText(e)), 'warn'); }
 }
 

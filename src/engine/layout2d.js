@@ -129,7 +129,7 @@ export function depict(m) {
     atoms: src.map((i, k) => ({ el: m.atoms[i].el, x: P[k].x, y: P[k].y, q: m.atoms[i].q || 0, h: A[i].filter(n => hide[n.j]).length, src: i })),
     bonds: [],
   };
-  m.bonds.forEach((b, k) => { if (at.has(b.a) && at.has(b.b)) d.bonds.push({ a: at.get(b.a), b: at.get(b.b), o: order[k], w: 0, src: k }); });
+  m.bonds.forEach((b, k) => { if (at.has(b.a) && at.has(b.b)) d.bonds.push({ a: at.get(b.a), b: at.get(b.b), o: order[k], w: 0, src: k, ...(b.o === 1.5 ? { ar: order[k] } : {}) }); });
   const st = describeStereo(m);
   // 이중 결합의 cis/trans를 3D와 맞춘다
   for (const s of st.bonds) {
@@ -178,7 +178,10 @@ export function from2D(d) {
   const inSix = (a, b) => six.some(r => r.includes(a) && r.includes(b));
   const arom = six.filter(r => r.every(i => A[i].some(n => n.o === 2 && inSix(i, n.j))));
   const flat = new Set();
-  for (const r of arom) r.forEach((x, t) => flat.add(m.bonds.findIndex(b => (b.a === x && b.b === r[(t + 1) % 6]) || (b.b === x && b.a === r[(t + 1) % 6]))));
+  const ringBonds = r => r.map((x, t) => m.bonds.findIndex(b => (b.a === x && b.b === r[(t + 1) % r.length]) || (b.b === x && b.a === r[(t + 1) % r.length])));
+  for (const r of arom) ringBonds(r).forEach(k => flat.add(k));
+  // 3D에서 온 방향족 고리(5원 고리 포함): 차수를 고치지 않았으면 다시 방향족으로
+  for (const r of rs) { const ks = ringBonds(r); if (ks.every(k => d.bonds[k] && d.bonds[k].ar === d.bonds[k].o)) ks.forEach(k => flat.add(k)); }
   // 시스·트랜스와 손대칭은 1.5로 바꾸기 전에 그림에서 읽는다
   const stereo = [];
   d.bonds.forEach((b, k) => {

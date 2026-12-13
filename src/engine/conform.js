@@ -132,5 +132,12 @@ export function axialStrain(sites) {
   }
   return { sum, unknown };
 }
+// 도감의 당처럼: 두 의자형 중 축 치환기가 덜 붐비는 쪽 (6원 고리 하나일 때)
+export function relaxedChair(m) {
+  const r = rings(m).find(x => x.length === 6); if (!r) return m;
+  const f = ringFlip(m, r); if (!f) return m;
+  const bulk = x => chairSites(x, r).reduce((s, a) => s + a.subs.filter(y => y.axial && y.label !== 'H').reduce((t, y) => t + (AVALUE[y.label] == null ? 1.5 : AVALUE[y.label]), 0), 0);
+  return bulk(f) < bulk(m) ? f : m;
+}
 // 298 K에서 ΔG(kcal/mol)만큼 낮은 쪽의 비율
 export const population = dG => 1 / (1 + Math.exp(-dG / (0.0019872 * 298.15)));
