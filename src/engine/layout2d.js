@@ -129,7 +129,7 @@ export function depict(m) {
     atoms: src.map((i, k) => ({ el: m.atoms[i].el, x: P[k].x, y: P[k].y, q: m.atoms[i].q || 0, h: A[i].filter(n => hide[n.j]).length, src: i })),
     bonds: [],
   };
-  m.bonds.forEach((b, k) => { if (at.has(b.a) && at.has(b.b)) d.bonds.push({ a: at.get(b.a), b: at.get(b.b), o: order[k], w: 0 }); });
+  m.bonds.forEach((b, k) => { if (at.has(b.a) && at.has(b.b)) d.bonds.push({ a: at.get(b.a), b: at.get(b.b), o: order[k], w: 0, src: k }); });
   const st = describeStereo(m);
   // 이중 결합의 cis/trans를 3D와 맞춘다
   for (const s of st.bonds) {

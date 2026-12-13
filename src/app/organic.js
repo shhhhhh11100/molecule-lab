@@ -4,9 +4,10 @@ import { t } from '../i18n/index.js';
 import { stereoSection } from './stereo-ui.js';
 import { conformSection } from './conform-ui.js';
 import { symSection } from './sym-ui.js';
+import { resoSection } from './reso-ui.js';
 
 export function createOrganic(ctx) {
-  const sections = [stereoSection(ctx), ...conformSection(ctx), symSection(ctx)];
+  const sections = [stereoSection(ctx), ...conformSection(ctx), symSection(ctx), resoSection(ctx)];
   const open = new Set();
   const byId = id => sections.find(s => s.id === id);
   const card = s => {

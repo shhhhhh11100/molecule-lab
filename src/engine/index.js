@@ -25,3 +25,4 @@ export * from './ptable.js';
 export * from './layout2d.js';
 export * from './symmetry.js';
 export * from './mo.js';
+export * from './resonance.js';

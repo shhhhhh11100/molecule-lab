@@ -648,4 +648,12 @@ export const en = {
   'mo.mixing': 'With s–p mixing, π2p lies below σ2p.', 'mo.noMixing': 's–p mixing is small, so σ2p lies below π2p.',
   'mo.hetero': 'In a heteronuclear molecule the more electronegative atom has lower atomic orbitals; the diagram here is drawn in the homonuclear shape.',
   'mo.note': 'Energy spacings are qualitative (only the order matters). Bond lengths and energies are experimental reference values.',
+  // formal charge and resonance
+  'org.reso': 'Formal charge and resonance', 'rs.cant': 'No Lewis structure analysis for this molecule (unsupported element or too many atoms).',
+  'rs.atom': 'Atom', 'rs.ve': 'Valence e⁻', 'rs.lone': 'Lone e⁻', 'rs.bonds': 'Bonds', 'rs.fc': 'Formal charge',
+  'rs.rule': 'Formal charge = valence electrons − lone electrons − number of bonds', 'rs.count': p => `${p.n} resonance structure${p.n === 1 ? '' : 's'} (largest contributor first)`,
+  'rs.structure': 'Resonance structure {n}', 'rs.major': 'major', 'rs.minor': 'minor', 'rs.trace': 'negligible', 'rs.now': 'current',
+  'rs.hybrid': 'The real molecule does not jump between these; it is a single resonance hybrid of all of them.',
+  'rs.examples': 'Examples', 'rs.loaded': 'Loaded {name}.',
+  'rs.note': 'Ranking uses simple rules (octets, number of formal charges, electronegativity, adjacent like charges). Expanded octets of third-row elements are only partly covered.',
 };

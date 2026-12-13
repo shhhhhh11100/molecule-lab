@@ -26,6 +26,7 @@ export function hyb(m, A, i) {
   for (const n of A[i]) { if (n.o === 2) d++; else if (n.o === 3) t++; else if (n.o === 1.5) ar++; }
   if (t || d >= 2) return 'sp';
   if (d || ar) return 'sp2';
+  if (el === 'C' && m.atoms[i].q > 0 && A[i].length === 3) return 'sp2';
   return 'sp3';
 }
 export function freeValence(m, A, i) { return Math.round(valence(m.atoms[i]) - usedValence(m, A, i)); }
