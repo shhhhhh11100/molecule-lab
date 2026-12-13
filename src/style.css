@@ -307,3 +307,20 @@ svg.proj .ln.back{stroke:var(--acc)}
 svg.proj .lb.back{fill:var(--acc)}
 .otab{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0}
 .otab th,.otab td{padding:3px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+/* 2D 구조식 */
+svg.m2d{max-width:100%;height:auto}
+svg.m2d .ln{stroke:var(--ink);stroke-width:1.8;stroke-linecap:round}
+svg.m2d .ln.thin{stroke-width:1.3}
+svg.m2d .wedge{fill:var(--ink)}
+svg.m2d .el{fill:var(--ink);font-size:14px;font-weight:600}
+svg.m2d .chg{fill:var(--acc);font-size:13px;font-weight:700}
+svg.m2d .lp{fill:var(--ink)}
+svg.m2d .hl{fill:var(--acc);opacity:.25}
+.m2dbox{overflow:auto;text-align:center}
+#drawDlg{width:min(700px,96vw);max-width:96vw}
+#drawDlg .dlg{width:100%;min-width:0;box-sizing:border-box}
+#drawBar{display:grid;gap:4px;margin-bottom:6px}
+#drawBar .dgrp{display:flex;flex-wrap:wrap;gap:4px}
+#drawBar .tool{width:auto;min-height:0;padding:4px 8px}
+#drawPad{border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden;touch-action:none;user-select:none}
+#drawPad svg{display:block;width:100%;cursor:crosshair}

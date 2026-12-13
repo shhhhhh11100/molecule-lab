@@ -623,4 +623,16 @@ export const en = {
   'ch.fused': 'The ring is fused to another ring and cannot be flipped.', 'ch.energy': 'Sum of axial A values: now {now}, flipped {then} kcal/mol → about {pct}% in this form at 25 °C',
   'ch.unknownA': 'No A value for {list}, so no energy estimate.',
   'ch.note': '↑↓ mark the top and bottom faces. A values (approximate, from Eliel & Wilen) are simply added, so interactions between substituents are ignored.',
+  // 2D structures
+  'tab.d2': '2D structure',
+  'dr.title': 'Draw a 2D structure', 'dr.intro': 'Draw a skeletal formula and turn it into a 3D molecule, or see the formula of the current one. Hydrogens are filled in from the valence.',
+  'dr.new': 'New drawing', 'dr.editCur': 'Edit the current molecule', 'dr.current': 'Structure of the current molecule', 'dr.wedgeNote': 'A solid wedge points toward you, a hashed wedge away.', 'dr.tooBig': 'Too many atoms to draw a formula.',
+  'dr.make': 'Make 3D', 'dr.made': 'Built a 3D molecule from the drawing.', 'dr.pad': 'Drawing area', 'dr.overValence': 'A highlighted atom exceeds its valence.',
+  'dr.bond': 'Bond', 'dr.wedge': 'Wedge (front)', 'dr.dash': 'Dash (back)', 'dr.plus': '+ charge', 'dr.minus': '− charge', 'dr.erase': 'Eraser',
+  'dr.benzene': 'Benzene', 'dr.r6': '6-ring', 'dr.r5': '5-ring', 'dr.r3': '3-ring', 'dr.r4': '4-ring',
+  'dr.tip.bond': 'Click empty space or an atom to add a carbon; click a bond to cycle single → double → triple. Drag from an atom to choose the direction.',
+  'dr.tip.el': 'Click an atom to change its element, or drag from an atom to attach one.', 'dr.tip.ring': 'Click empty space for a ring, an atom to attach a ring by a bond, a bond to fuse a ring.',
+  'dr.tip.wedge': 'Click a bond at the stereocenter. Click again to swap the pointed end.', 'dr.tip.dash': 'Click a bond at the stereocenter. Click again to swap the pointed end.',
+  'dr.tip.plus': 'Click an atom to add a positive charge.', 'dr.tip.minus': 'Click an atom to add a negative charge.', 'dr.tip.erase': 'Click an atom or bond to delete it.',
+  'eng.drawEmpty': 'Nothing is drawn yet.',
 };

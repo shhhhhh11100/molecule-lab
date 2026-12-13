@@ -8,6 +8,7 @@ import { LIB, CHAL } from '../data/library.js';
 import { createCompute } from '../worker/client.js';
 import { createResults } from './results.js';
 import { createOrganic } from './organic.js';
+import { createDraw } from './draw-ui.js';
 import { t, has, lang, initLang, setLang, onLang, LANGS, LANG_NAMES } from '../i18n/index.js';
 const DATA = { LIB, CHAL };
 const $ = s => document.querySelector(s);
@@ -386,8 +387,8 @@ function renderRotbar() {
 /* ---------- 오른쪽 칸 전체 ---------- */
 function renderSide() {
   document.querySelectorAll('.stabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab)));
-  ['ana', 'lib', 'iso', 'res'].forEach(k => { $('#p-' + k).hidden = S.tab !== k; });
-  if (S.tab === 'ana') renderAna(); else if (S.tab === 'lib') renderLib(); else if (S.tab === 'iso') renderIso(); else RES.render();
+  ['ana', 'd2', 'lib', 'iso', 'res'].forEach(k => { $('#p-' + k).hidden = S.tab !== k; });
+  if (S.tab === 'ana') renderAna(); else if (S.tab === 'd2') DRAW.render(); else if (S.tab === 'lib') renderLib(); else if (S.tab === 'iso') renderIso(); else RES.render();
 }
 function syncViewer() {
   V.sel = new Set(S.sel >= 0 ? [S.sel] : []); V.selBond = S.tool === 'rotate' ? S.rotBond : S.selBond; V.measure = S.measure.slice(); V.hl = S.hl;
@@ -489,6 +490,7 @@ const compute = createCompute();
 const RES = createResults({ S, V, MOL, $, esc, fmt, status, toast, engText, loadMol, renderSide, syncViewer, readV1, compute, reanalyze });
 
 const ORG = createOrganic({ S, V, MOL, $, esc, fmt, status, toast, engText, loadMol, modify, renderSide, syncViewer });
+const DRAW = createDraw({ S, MOL, esc, loadMol, status, engText });
 
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click', e => {
@@ -529,6 +531,7 @@ document.addEventListener('click', e => {
     case 'save': openSave(); break;
     case 'png': if (!S.m.atoms.length) toast(t('toast.nothingDraw')); else V.toPNG(blob => { if (blob) download(baseName() + '.png', blob); else toast(t('toast.noPng')); }); break;
     case 'lang': setLang(v); break;
+    case 'drawNew': case 'drawEdit': DRAW.acts[b.dataset.act](); break;
     default: if (!ORG.act(b.dataset.act, b)) RES.act(b.dataset.act, b);
   }
 });
