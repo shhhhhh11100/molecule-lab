@@ -640,4 +640,12 @@ export const en = {
   'sym.improper': 'Improper axes: {list}', 'sym.polar': 'This point group allows a dipole moment.', 'sym.nonpolar': 'Symmetry forces the dipole moment to be zero.', 'sym.chiral': 'A chiral point group (no Sₙ).', 'sym.achiral': 'Achiral.',
   'sym.tol': 'Tolerance', 'sym.examples': 'Shape examples (VSEPR, ideal coordinates)', 'sym.loaded': 'Loaded the {name} model.', 'sym.tooBig': 'No point group for more than 90 atoms.',
   'sym.note': 'This is the symmetry of the current 3D shape; rotating a bond changes it. If expected symmetry is missing, press “Tidy” or raise the tolerance.',
+  // diatomic MO diagrams
+  'tab.mo': 'MO diagram', 'mo.title': 'MO diagrams of diatomics', 'mo.intro': 'Fill the valence electrons of two first- or second-row atoms into molecular orbitals to get bond order and magnetism.',
+  'mo.atom1': 'Atom 1', 'mo.atom2': 'Atom 2', 'mo.charge': 'Charge', 'mo.cant': 'No diagram for this combination (rows 1 and 2 are mixed, or the electron count does not fit).',
+  'mo.aria': 'Molecular orbital energy diagram of {name}', 'mo.config': 'Configuration', 'mo.order': 'Bond order', 'mo.unstable': 'no stable bond', 'mo.magnet': 'Magnetism',
+  'mo.para': p => `Paramagnetic (${p.n} unpaired electron${p.n === 1 ? '' : 's'})`, 'mo.dia': 'Diamagnetic (no unpaired electrons)', 'mo.length': 'Bond length · energy',
+  'mo.mixing': 'With s–p mixing, π2p lies below σ2p.', 'mo.noMixing': 's–p mixing is small, so σ2p lies below π2p.',
+  'mo.hetero': 'In a heteronuclear molecule the more electronegative atom has lower atomic orbitals; the diagram here is drawn in the homonuclear shape.',
+  'mo.note': 'Energy spacings are qualitative (only the order matters). Bond lengths and energies are experimental reference values.',
 };

@@ -327,3 +327,11 @@ svg.m2d .hl{fill:var(--acc);opacity:.25}
 .chipb{appearance:none;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:999px;padding:3px 10px;font:600 13px var(--font);cursor:pointer}
 .chipb[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:#fff}
 .nm.pg{font-size:26px}
+svg.mo{width:100%;max-width:360px;display:block;margin:0 auto}
+svg.mo .ln{stroke:var(--ink);stroke-width:2}
+svg.mo .e{fill:var(--acc);font-size:13px;font-weight:700}
+svg.mo .lb{fill:var(--muted);font-size:11px}
+svg.mo .lb.anti{fill:var(--no)}
+svg.mo .el{fill:var(--ink);font-size:13px;font-weight:700}
+svg.mo .sm{font-size:9px}
+.stabs{flex-wrap:wrap}
