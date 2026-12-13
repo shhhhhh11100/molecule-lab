@@ -284,3 +284,14 @@ dialog::backdrop { background: rgb(10 20 25 / .45); }
   .btn, .seg button, select, .tool { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { #toast, .bar i, .prog i { transition: none; } }
+
+/* 분석 칸의 접이식 카드 */
+details.org > summary{cursor:pointer;list-style:none}
+details.org > summary h3{margin:0;display:inline}
+details.org > summary::before{content:'▸';margin-right:6px;color:var(--muted)}
+details.org[open] > summary::before{content:'▾'}
+.org-body{margin-top:8px}
+.olist{list-style:none;margin:4px 0 8px;padding:0;display:grid;gap:4px}
+.olist li{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.olist li .v{margin-left:auto}
+.orow{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}

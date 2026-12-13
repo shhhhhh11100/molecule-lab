@@ -4,6 +4,7 @@ import { bondLen } from './elements.js';
 import { bondIndex, adj, isH, hyb, components } from './mol.js';
 import { rings } from './rings.js';
 import { TET, slotDirs, anyDir, sideOf } from './geom.js';
+import { restoreParity } from './chiral.js';
 import { clean } from './clean.js';
 import { parseSmiles } from './smiles.js';
 
@@ -116,6 +117,7 @@ export function embed(m, opt) {
     xoff = mx;
   }
   for (const s of opt.stereo || []) setCisTrans(m, s.a, s.b, s.x, s.y, s.trans, A);
+  if (opt.chiral && opt.chiral.length) restoreParity(m, opt.chiral);
   if (!opt.noClean) clean(m);
   return m;
 }
@@ -130,6 +132,6 @@ export function setCisTrans(m, a, b, x, y, trans, A) {
   return true;
 }
 export function fromSmiles(s, opt) {
-  const { m, stereo } = parseSmiles(s);
-  return embed(m, Object.assign({ stereo }, opt || {}));
+  const { m, stereo, chiral } = parseSmiles(s);
+  return embed(m, Object.assign({ stereo, chiral }, opt || {}));
 }

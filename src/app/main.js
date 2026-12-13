@@ -7,6 +7,7 @@ import * as R3 from '../render/index.js';
 import { LIB, CHAL } from '../data/library.js';
 import { createCompute } from '../worker/client.js';
 import { createResults } from './results.js';
+import { createOrganic } from './organic.js';
 import { t, has, lang, initLang, setLang, onLang, LANGS, LANG_NAMES } from '../i18n/index.js';
 const DATA = { LIB, CHAL };
 const $ = s => document.querySelector(s);
@@ -65,6 +66,7 @@ const saveFound = () => { try { localStorage.setItem('mlab.found', JSON.stringif
 
 /* ---------- 3D ---------- */
 const cv = $('#cv');
+let labelMode = 'none';   // 라벨 고르기 값 (V.labels는 그리기 방식)
 const V = new R3.Viewer(cv, {
   onClick: (hit) => onCanvas(hit),
   clickWant: () => ({ elem: 'atom', frag: 'atom', bond: 'bond', rotate: 'bond', measure: 'atom' }[S.tool] || null),
@@ -284,7 +286,7 @@ function renderAna() {
     else v = t('meas.dihedral', { a: fmt(MOL.dihedral(P[0], P[1], P[2], P[3]), 1) });
     h += `<div class="card memo"><h3>${t('meas.title', { L: Ls })}</h3><p>${v}</p><button type="button" class="link" data-act="mclear">${t('meas.clear')}</button></div>`;
   }
-  el.innerHTML = h;
+  el.innerHTML = h + ORG.html();
 }
 
 /* ---------- 오른쪽: 도감 ---------- */
@@ -391,10 +393,13 @@ function syncViewer() {
   V.sel = new Set(S.sel >= 0 ? [S.sel] : []); V.selBond = S.tool === 'rotate' ? S.rotBond : S.selBond; V.measure = S.measure.slice(); V.hl = S.hl;
   const nm = S.an && S.an.name;
   V.chainNo = nm && nm.ok && nm.chain ? new Map(nm.chain.map((a, i) => [a, i + 1])) : null;
+  // 라벨 'R/S·E/Z': 이름 번호 라벨 자리에 입체 표시를 쓴다
+  if (labelMode === 'rs') { const l = MOL.stereoLabels(S.m); V.chainNo = new Map(l.centers.map(c => [c.i, c.rs])); l.bonds.forEach(b => { V.chainNo.set(b.a, b.ez); V.chainNo.set(b.b, b.ez); }); }
+  V.labels = labelMode === 'rs' ? 'chain' : labelMode;
   cv.classList.toggle('aim', S.tool !== 'select');
   RES.decorate();   // 계산 결과 위에 그리는 것(화살표·전하·표면): 지금 분자가 결과 구조일 때만
   const cap = $('#vcap');
-  if (V.labels === 'chain' && !V.chainNo) { cap.hidden = false; cap.textContent = t('cap.noChain'); }
+  if (labelMode === 'chain' && !V.chainNo) { cap.hidden = false; cap.textContent = t('cap.noChain'); }
   else if (S.an && S.an.rings.some(r => r.shape)) { const r = S.an.rings.find(x => x.shape); cap.hidden = false; cap.textContent = t('cap.ring', { n: r.size, shape: t('shape.' + r.shape.key) }); }
   else cap.hidden = true;
   V.draw();
@@ -483,6 +488,8 @@ function reanalyze() { S.an = S.m.atoms.length ? MOL.analyze(S.m) : null; render
 const compute = createCompute();
 const RES = createResults({ S, V, MOL, $, esc, fmt, status, toast, engText, loadMol, renderSide, syncViewer, readV1, compute, reanalyze });
 
+const ORG = createOrganic({ S, V, MOL, $, esc, fmt, status, toast, engText, loadMol, modify, renderSide, syncViewer });
+
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act], [data-tab]'); if (!b) return;
@@ -509,7 +516,7 @@ document.addEventListener('click', e => {
     }
     case 'flip': modify(c => MOL.flipDouble(c, +v), { msg: () => t('st.flipped') }); break;
     case 'chair': { const r = S.an.rings[+v]; modify(c => MOL.toggleChair(c, r.atoms), { noClean: true }); break; }
-    case 'chainlab': $('#labels').value = 'chain'; V.labels = 'chain'; syncViewer(); break;
+    case 'chainlab': $('#labels').value = 'chain'; labelMode = 'chain'; syncViewer(); break;
     case 'mclear': S.measure = []; renderAna(); syncViewer(); break;
     case 'lib': loadLib(+b.dataset.g, +b.dataset.i); break;
     case 'chal': S.chal = v; S.verdict = null; S.reveal = false; renderIso(); break;
@@ -522,7 +529,7 @@ document.addEventListener('click', e => {
     case 'save': openSave(); break;
     case 'png': if (!S.m.atoms.length) toast(t('toast.nothingDraw')); else V.toPNG(blob => { if (blob) download(baseName() + '.png', blob); else toast(t('toast.noPng')); }); break;
     case 'lang': setLang(v); break;
-    default: RES.act(b.dataset.act, b);
+    default: if (!ORG.act(b.dataset.act, b)) RES.act(b.dataset.act, b);
   }
 });
 document.addEventListener('submit', e => {
@@ -552,7 +559,7 @@ $('#rotbar').addEventListener('change', e => {
 });
 $('#showH').addEventListener('change', e => { V.showH = e.target.checked; V.draw(); });
 $('#porb').addEventListener('change', e => { V.porb = e.target.checked; V.porbCache = null; V.draw(); if (V.porb) status(() => t('st.porb')); });
-$('#labels').addEventListener('change', e => { V.labels = e.target.value; syncViewer(); });
+$('#labels').addEventListener('change', e => { labelMode = e.target.value; syncViewer(); });
 $('#file').addEventListener('change', e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) RES.openFiles(fs); });
 document.querySelectorAll('#fmtSeg button').forEach(b => b.addEventListener('click', () => { saveFmt = b.dataset.fmt; syncSaveFmt(); }));
 $('#routePreset').addEventListener('change', e => { $('#route').value = e.target.value; });

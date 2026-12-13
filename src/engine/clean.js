@@ -5,8 +5,16 @@ import { PT } from './ptable.js';
 const vdw = el => (EL[el] ? EL[el].rv : PT[el] ? PT[el].rv : 1.6);
 import { adj, hyb } from './mol.js';
 import { TET } from './geom.js';
+import { recordParity, restoreParity } from './chiral.js';
 
+// 구조 정리. 거리 항만 있는 역장이라 사면체 배열(R/S)이 뒤집힐 수 있어, 뒤집힌 중심은 되돌리고 다시 정리한다
 export function clean(m, opt) {
+  const keep = recordParity(m);
+  let E = relax(m, opt);
+  for (let t = 0; t < 3 && restoreParity(m, keep); t++) E = relax(m, opt);
+  return E;
+}
+function relax(m, opt) {
   opt = opt || {};
   const N = m.atoms.length; if (N < 2) return 0;
   const A = adj(m), key = (i, j) => (i < j ? i * N + j : j * N + i);

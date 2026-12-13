@@ -13,13 +13,14 @@ export function parseBracket(t) {
   let h = 0; if (mm[4]) h = mm[4].length > 1 ? +mm[4].slice(1) : 1;
   let q = 0; const c = mm[5];
   if (c) { const sg = c[0] === '+' ? 1 : -1; q = /\d/.test(c) ? sg * +c.slice(1) : sg * c.length; }
-  return { el, ar, q, h };
+  return { el, ar, q, h, chi: mm[3] === '@' ? 1 : mm[3] === '@@' ? -1 : 0 };
 }
 export function parseSmiles(str) {
   const s = String(str || '').trim();
   if (!s) throw engineError('SMILES가 비어 있어요', 'smiEmpty');
   const at = [], bd = [], dirb = [], stack = [], ringsOpen = {};
   let prev = null, bond = null, i = 0;
+  const ord = [];   // 원자마다 SMILES에 적힌 이웃 순서 (@·@@ 배열에 쓴다). 'H'는 괄호 안의 수소, 열린 고리 번호는 { ring }
   const mk = (a, b, sym) => {
     let o;
     if (sym === '=') o = 2; else if (sym === '#') o = 3; else if (sym === ':') o = 1.5;
@@ -38,8 +39,10 @@ export function parseSmiles(str) {
     if (/[0-9%]/.test(ch)) {
       let num; if (ch === '%') { num = s.substr(i + 1, 2); i += 3; } else { num = ch; i++; }
       if (prev === null) throw engineError('고리 번호 앞에 원자가 없어요', 'smiRingStart');
-      if (ringsOpen[num]) { const r = ringsOpen[num]; mk(r.a, prev, bond || r.bond); delete ringsOpen[num]; }
-      else ringsOpen[num] = { a: prev, bond };
+      if (ringsOpen[num]) {
+        const r = ringsOpen[num]; mk(r.a, prev, bond || r.bond); delete ringsOpen[num];
+        ord[prev].push(r.a); ord[r.a][ord[r.a].indexOf(r.slot)] = prev;
+      } else { const slot = { num }; ringsOpen[num] = { a: prev, bond, slot }; ord[prev].push(slot); }
       bond = null; continue;
     }
     let a;
@@ -52,7 +55,9 @@ export function parseSmiles(str) {
     }
     if (!EL[a.el]) throw engineError(`${a.el}은(는) 지원하지 않는 원소예요`, 'unsupportedEl', { el: a.el });
     at.push(a); const k = at.length - 1;
-    if (prev !== null) mk(prev, k, bond);
+    ord[k] = prev !== null ? [prev] : [];
+    if (a.h) ord[k].push('H');
+    if (prev !== null) { mk(prev, k, bond); ord[prev].push(k); }
     bond = null; prev = k;
   }
   if (Object.keys(ringsOpen).length) throw engineError('고리 번호가 닫히지 않았어요', 'smiRingOpen');
@@ -75,5 +80,14 @@ export function parseSmiles(str) {
     const y = db.from === b.b ? db.to : db.from, cy = db.from === b.b ? db.c : flip(db.c);
     stereo.push({ a: b.a, b: b.b, x, y, trans: cx === cy });
   });
-  return { m, stereo };
+  // 사면체 배열(@·@@): [{ c, nb(이웃 세 개), s(chiral.parity의 부호) }]
+  const chiral = [];
+  const A2 = adj(m);
+  at.forEach((a, c) => {
+    if (!a.chi || A2[c].length !== 4) return;
+    const hs = A2[c].filter(n => m.atoms[n.j].el === 'H' && !ord[c].includes(n.j)).map(n => n.j);
+    const nb = ord[c].map(x => (x === 'H' ? hs.shift() : x));
+    if (nb.length === 4) chiral.push({ c, nb: nb.slice(0, 3), s: a.chi });
+  });
+  return { m, stereo, chiral };
 }

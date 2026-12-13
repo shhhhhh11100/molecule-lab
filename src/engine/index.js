@@ -14,6 +14,8 @@ export * from './clean.js';
 export * from './smiles.js';
 export * from './embed.js';
 export * from './canon.js';
+export * from './chiral.js';
+export * from './stereo.js';
 export * from './edit.js';
 export * from './name.js';
 export * from './analyze.js';

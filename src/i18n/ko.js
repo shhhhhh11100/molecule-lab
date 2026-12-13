@@ -490,4 +490,18 @@ export const ko = {
   'res.dipNotePhys': '물리 정의대로 음전하에서 양전하 쪽을 가리켜요(계산 프로그램이 적는 벡터 방향).',
   'res.dipZero': '쌍극자가 거의 0이라 화살표를 그리지 않아요(대칭인 분자).',
   'res.dipIon': '이온은 쌍극자 값이 원점(보통 질량 중심)을 어디에 두느냐에 따라 달라져요.',
+  // 분석 칸의 접이식 카드 · 입체화학
+  'lab.rs': 'R/S·E/Z',
+  'org.stereo': '입체화학 (R/S · E/Z)',
+  'st3.centers': '비대칭 중심 (CIP 순위가 높은 것부터)', 'st3.bonds': '이중 결합', 'st3.flip': '뒤집기',
+  'st3.noLabel': 'R/S나 E/Z를 붙일 자리가 없어요.',
+  'st3.kind': '손대칭', 'st3.meso': '메소 화합물 (중심은 있지만 아카이랄)', 'st3.chiral': '카이랄 (거울상과 겹치지 않아요)', 'st3.achiral': '아카이랄 (거울상과 겹쳐요)',
+  'st3.count': '입체 이성질체', 'st3.countV': '모두 {n}개 · 거울상 쌍 {p}개 · 아카이랄 {a}개 (메소 {meso}개)',
+  'st3.tooBig': '입체 중심이 너무 많아 이성질체를 세지 않아요.',
+  'st3.mirror': '거울상 만들기', 'st3.ref': '지금 분자를 비교 기준으로', 'st3.refReset': '비교 기준 지우기',
+  'st3.rel.same': '기준 분자({name})와 같은 분자예요.', 'st3.rel.enantiomer': '기준 분자({name})의 거울상 이성질체(enantiomer)예요.',
+  'st3.rel.diastereomer': '기준 분자({name})의 부분입체 이성질체(diastereomer)예요.', 'st3.rel.constitutional': '기준 분자({name})의 구조 이성질체예요.',
+  'st3.rel.different': '기준 분자({name})와 분자식이 달라요.', 'st3.rel.unknown': '기준 분자({name})와 견주기에는 너무 커요.',
+  'st3.cantFlip': '고리가 겹친 자리라 뒤집을 수 없어요.', 'st3.flipped': '중심의 두 치환기 자리를 맞바꿨어요.', 'st3.mirrored': '거울상을 만들었어요.',
+  'st3.note': '원자 번호 순서(CIP 규칙 1)로 판정하고 r/s는 다루지 않아요. 다리 걸친 고리는 이성질체 수가 실제보다 많게 나올 수 있어요.',
 };

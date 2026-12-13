@@ -598,4 +598,18 @@ export const en = {
   'eng.qcCubeSize': 'The cube file has too few grid values ({got}/{want})',
   'eng.qcTraj': 'Cannot read structure {n} of the XYZ file',
   'eng.qcTrajMix': 'The structures in the XYZ file have different atoms',
+  // collapsible cards in the Analysis tab · stereochemistry
+  'lab.rs': 'R/S·E/Z',
+  'org.stereo': 'Stereochemistry (R/S · E/Z)',
+  'st3.centers': 'Stereocenters (CIP priority, highest first)', 'st3.bonds': 'Double bonds', 'st3.flip': 'Flip',
+  'st3.noLabel': 'Nothing here takes an R/S or E/Z label.',
+  'st3.kind': 'Chirality', 'st3.meso': 'Meso compound (has stereocenters but is achiral)', 'st3.chiral': 'Chiral (not superimposable on its mirror image)', 'st3.achiral': 'Achiral (superimposable on its mirror image)',
+  'st3.count': 'Stereoisomers', 'st3.countV': '{n} in total · {p} enantiomer pair(s) · {a} achiral ({meso} meso)',
+  'st3.tooBig': 'Too many stereocenters to count the isomers.',
+  'st3.mirror': 'Make mirror image', 'st3.ref': 'Use as comparison reference', 'st3.refReset': 'Clear reference',
+  'st3.rel.same': 'Same molecule as the reference ({name}).', 'st3.rel.enantiomer': 'Enantiomer of the reference ({name}).',
+  'st3.rel.diastereomer': 'Diastereomer of the reference ({name}).', 'st3.rel.constitutional': 'Constitutional isomer of the reference ({name}).',
+  'st3.rel.different': 'Different molecular formula from the reference ({name}).', 'st3.rel.unknown': 'Too large to compare with the reference ({name}).',
+  'st3.cantFlip': 'This center sits where rings are fused, so it cannot be flipped.', 'st3.flipped': 'Swapped two substituents at the center.', 'st3.mirrored': 'Made the mirror image.',
+  'st3.note': 'Priorities use atomic numbers (CIP rule 1); r/s descriptors are not assigned. Bridged rings may report more isomers than really exist.',
 };
