@@ -612,4 +612,15 @@ export const en = {
   'st3.rel.different': 'Different molecular formula from the reference ({name}).', 'st3.rel.unknown': 'Too large to compare with the reference ({name}).',
   'st3.cantFlip': 'This center sits where rings are fused, so it cannot be flipped.', 'st3.flipped': 'Swapped two substituents at the center.', 'st3.mirrored': 'Made the mirror image.',
   'st3.note': 'Priorities use atomic numbers (CIP rule 1); r/s descriptors are not assigned. Bridged rings may report more isomers than really exist.',
+  // conformation
+  'org.newman': 'Newman projection · sawhorse', 'org.chair': 'Chair: axial/equatorial and ring flip',
+  'nw.title': 'Newman projection', 'nw.saw': 'Sawhorse', 'nw.bond': 'Bond', 'nw.look': 'Looking from {a} toward {b}. The front atom is the center dot, the back atom is the circle.',
+  'nw.swap': 'View from the other end', 'nw.rot': 'Rotate {d}°', 'nw.ringBond': 'This bond is in a ring and cannot rotate on its own.', 'nw.none': 'No single bond to project.',
+  'nw.anti': 'Staggered · anti', 'nw.gauche': 'Staggered · gauche', 'nw.staggered': 'Staggered', 'nw.eclipsed': 'Eclipsed', 'nw.syn': 'Fully eclipsed (syn)',
+  'nw.dihedral': '{x}–{y} dihedral {d}°',
+  'ch.atom': 'Ring atom', 'ch.axial': 'Axial', 'ch.equatorial': 'Equatorial', 'ch.diaxial': '1,3-diaxial interactions', 'ch.diaxialRow': '{g} ↔ axial {list}',
+  'ch.noAxial': 'No non-hydrogen substituent is axial.', 'ch.flip': 'Ring flip', 'ch.flipped': 'Flipped the ring: faces are kept, axial ↔ equatorial are swapped.',
+  'ch.fused': 'The ring is fused to another ring and cannot be flipped.', 'ch.energy': 'Sum of axial A values: now {now}, flipped {then} kcal/mol → about {pct}% in this form at 25 °C',
+  'ch.unknownA': 'No A value for {list}, so no energy estimate.',
+  'ch.note': '↑↓ mark the top and bottom faces. A values (approximate, from Eliel & Wilen) are simply added, so interactions between substituents are ignored.',
 };

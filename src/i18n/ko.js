@@ -504,4 +504,15 @@ export const ko = {
   'st3.rel.different': '기준 분자({name})와 분자식이 달라요.', 'st3.rel.unknown': '기준 분자({name})와 견주기에는 너무 커요.',
   'st3.cantFlip': '고리가 겹친 자리라 뒤집을 수 없어요.', 'st3.flipped': '중심의 두 치환기 자리를 맞바꿨어요.', 'st3.mirrored': '거울상을 만들었어요.',
   'st3.note': '원자 번호 순서(CIP 규칙 1)로 판정하고 r/s는 다루지 않아요. 다리 걸친 고리는 이성질체 수가 실제보다 많게 나올 수 있어요.',
+  // 형태
+  'org.newman': 'Newman 투영도 · 톱질 모형', 'org.chair': '의자형: 축·적도와 고리 뒤집기',
+  'nw.title': 'Newman 투영도', 'nw.saw': '톱질 모형', 'nw.bond': '결합', 'nw.look': '{a}에서 {b} 쪽으로 봐요. 앞 원자는 가운데 점, 뒤 원자는 원이에요.',
+  'nw.swap': '반대쪽에서 보기', 'nw.rot': '{d}° 돌리기', 'nw.ringBond': '고리 안 결합이라 따로 돌릴 수 없어요.', 'nw.none': '투영할 단일 결합이 없어요.',
+  'nw.anti': '엇갈린 형태 · 안티(anti)', 'nw.gauche': '엇갈린 형태 · 고우시(gauche)', 'nw.staggered': '엇갈린 형태', 'nw.eclipsed': '가려진 형태', 'nw.syn': '완전히 가려진 형태 (syn)',
+  'nw.dihedral': '{x}–{y} 이면각 {d}°',
+  'ch.atom': '고리 원자', 'ch.axial': '축(axial)', 'ch.equatorial': '적도(equatorial)', 'ch.diaxial': '1,3-이축 상호작용', 'ch.diaxialRow': '{g} ↔ 축 방향 {list}',
+  'ch.noAxial': '축 방향에 H가 아닌 치환기가 없어요.', 'ch.flip': '고리 뒤집기', 'ch.flipped': '고리를 뒤집었어요. 위·아래 면은 그대로, 축 ↔ 적도가 바뀌었어요.',
+  'ch.fused': '다른 고리와 이어져 있어 뒤집을 수 없어요.', 'ch.energy': '축 치환기의 A값 합: 지금 {now}, 뒤집으면 {then} kcal/mol → 25 °C에서 지금 형태 약 {pct}%',
+  'ch.unknownA': 'A값 표에 없는 치환기({list})가 있어 에너지는 셈하지 않아요.',
+  'ch.note': '↑↓는 고리의 위·아래 면이에요. A값(Eliel·Wilen 표의 근삿값)을 단순히 더한 것이라 치환기끼리의 상호작용은 빠져 있어요.',
 };

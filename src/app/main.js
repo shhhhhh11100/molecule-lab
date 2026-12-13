@@ -550,7 +550,7 @@ $('#rotbar').addEventListener('input', e => {
   }
   const v = +e.target.value; MOL.setTorsion(S.m, S.rotBond, v);
   $('#rotv').textContent = v + '°';
-  V.porbCache = null; V.draw();
+  V.porbCache = null; V.draw(); ORG.live(S.rotBond);
 });
 $('#rotbar').addEventListener('change', e => {
   if (e.target.id !== 'rot') return;
