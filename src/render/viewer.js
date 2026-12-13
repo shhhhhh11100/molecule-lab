@@ -355,7 +355,27 @@ export class Viewer {
       ctx.strokeStyle = TH.co; ctx.globalAlpha = 0.5; ctx.lineWidth = 10; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(c[0], c[1]); ctx.stroke(); ctx.globalAlpha = 1;
     }
+    if (this.symEl && this.symEl.mol === m) this.drawSymmetry(ctx);
     ctx.restore();
+  }
+  // 대칭 요소: 축은 점선, 거울면은 반투명 원판, 대칭 중심은 점
+  drawSymmetry(ctx) {
+    const { center: c, list } = this.symEl, R = Math.max(2, this.ext - 0.6);
+    ctx.font = `700 13px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const label = (p, s) => { ctx.fillStyle = TH.acc; ctx.fillText(s, p[0], p[1]); };
+    for (const e of list) {
+      if (e.type === 'axis') {
+        const a = this.proj(add(c, mul(e.dir, R))), b = this.proj(sub(c, mul(e.dir, R)));
+        ctx.strokeStyle = TH.acc; ctx.lineWidth = 2; ctx.setLineDash([7, 5]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]);
+        label(this.proj(add(c, mul(e.dir, R + 0.35))), e.label);
+      } else if (e.type === 'plane') {
+        const n = e.normal, u = norm(cross(n, Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])), v = cross(n, u);
+        ctx.beginPath();
+        for (let k = 0; k <= 48; k++) { const g = (k / 48) * 2 * Math.PI, p = this.proj(add(c, add(mul(u, R * 0.9 * Math.cos(g)), mul(v, R * 0.9 * Math.sin(g))))); if (k) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }
+        ctx.globalAlpha = 0.12; ctx.fillStyle = TH.co; ctx.fill(); ctx.globalAlpha = 0.6; ctx.strokeStyle = TH.co; ctx.lineWidth = 1.2; ctx.stroke(); ctx.globalAlpha = 1;
+        label(this.proj(add(c, mul(u, R * 0.9 + 0.3))), e.label);
+      } else { const p = this.proj(c); ctx.fillStyle = TH.acc; ctx.beginPath(); ctx.arc(p[0], p[1], 6, 0, 7); ctx.fill(); label([p[0] + 14, p[1] - 12], e.label); }
+    }
   }
   drawEmpty() {
     const ctx = this.octx; ctx.save();

@@ -635,4 +635,9 @@ export const en = {
   'dr.tip.wedge': 'Click a bond at the stereocenter. Click again to swap the pointed end.', 'dr.tip.dash': 'Click a bond at the stereocenter. Click again to swap the pointed end.',
   'dr.tip.plus': 'Click an atom to add a positive charge.', 'dr.tip.minus': 'Click an atom to add a negative charge.', 'dr.tip.erase': 'Click an atom or bond to delete it.',
   'eng.drawEmpty': 'Nothing is drawn yet.',
+  // point groups
+  'org.sym': 'Point group and symmetry elements', 'sym.all': 'Show all', 'sym.none': 'No symmetry element besides the identity (E).', 'sym.linear': 'A linear molecule: the molecular axis is C∞ with infinitely many mirror planes through it.',
+  'sym.improper': 'Improper axes: {list}', 'sym.polar': 'This point group allows a dipole moment.', 'sym.nonpolar': 'Symmetry forces the dipole moment to be zero.', 'sym.chiral': 'A chiral point group (no Sₙ).', 'sym.achiral': 'Achiral.',
+  'sym.tol': 'Tolerance', 'sym.examples': 'Shape examples (VSEPR, ideal coordinates)', 'sym.loaded': 'Loaded the {name} model.', 'sym.tooBig': 'No point group for more than 90 atoms.',
+  'sym.note': 'This is the symmetry of the current 3D shape; rotating a bond changes it. If expected symmetry is missing, press “Tidy” or raise the tolerance.',
 };

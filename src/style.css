@@ -324,3 +324,6 @@ svg.m2d .hl{fill:var(--acc);opacity:.25}
 #drawBar .tool{width:auto;min-height:0;padding:4px 8px}
 #drawPad{border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden;touch-action:none;user-select:none}
 #drawPad svg{display:block;width:100%;cursor:crosshair}
+.chipb{appearance:none;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:999px;padding:3px 10px;font:600 13px var(--font);cursor:pointer}
+.chipb[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:#fff}
+.nm.pg{font-size:26px}

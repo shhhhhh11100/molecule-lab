@@ -3,9 +3,10 @@
 import { t } from '../i18n/index.js';
 import { stereoSection } from './stereo-ui.js';
 import { conformSection } from './conform-ui.js';
+import { symSection } from './sym-ui.js';
 
 export function createOrganic(ctx) {
-  const sections = [stereoSection(ctx), ...conformSection(ctx)];
+  const sections = [stereoSection(ctx), ...conformSection(ctx), symSection(ctx)];
   const open = new Set();
   const byId = id => sections.find(s => s.id === id);
   const card = s => {
@@ -17,7 +18,7 @@ export function createOrganic(ctx) {
     const id = d.dataset.org;
     if (d.open === open.has(id)) return;
     if (d.open) { open.add(id); d.querySelector('.org-body').innerHTML = byId(id).body(); }
-    else open.delete(id);
+    else { open.delete(id); const s = byId(id); if (s.close) s.close(); }
   }, true);
   return {
     html: () => (ctx.S.an ? sections.filter(s => !s.show || s.show(ctx.S.an)).map(card).join('') : ''),
