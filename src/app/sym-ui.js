@@ -10,6 +10,12 @@ export function symSection(ctx) {
     if (!show || !pg) { V.symEl = null; V.draw(); return; }
     const els = [];
     pg.axes.forEach((a, i) => { if (show === 'all' || show === 'axis:' + i) els.push({ type: 'axis', dir: a.dir, label: 'C' + (a.n === Infinity ? '∞' : a.n) }); });
+    // S축: 따로 고르면 S만, 모두 보기에서 Cₙ 축과 겹치면 이름표를 합친다 (C3/S6)
+    pg.sAxes.forEach((a, i) => {
+      if (show !== 'all' && show !== 'saxis:' + i) return;
+      const same = show === 'all' && els.find(e => e.type === 'axis' && Math.abs(e.dir[0] * a.dir[0] + e.dir[1] * a.dir[1] + e.dir[2] * a.dir[2]) > 0.97);
+      if (same) same.label += '/S' + a.n; else els.push({ type: 'saxis', dir: a.dir, label: 'S' + a.n });
+    });
     pg.planes.forEach((p, i) => { if (show === 'all' || show === 'plane:' + i) els.push({ type: 'plane', normal: p.normal, label: 'σ' + (p.kind || '') }); });
     if (pg.inversion && (show === 'all' || show === 'inv')) els.push({ type: 'center', label: 'i' });
     V.symEl = { mol: S.m, center: pg.center, list: els }; V.draw();
@@ -24,6 +30,7 @@ export function symSection(ctx) {
       const btn = (key, label) => `<button type="button" class="chipb" data-act="symShow" data-v="${key}" aria-pressed="${show === key}">${label}</button>`;
       const items = [
         ...pg.axes.map((a, i) => btn('axis:' + i, `C<sub>${a.n === Infinity ? '∞' : a.n}</sub>`)),
+        ...pg.sAxes.map((a, i) => btn('saxis:' + i, `S<sub>${a.n}</sub>`)),
         ...pg.planes.map((p, i) => btn('plane:' + i, `σ<sub>${p.kind || ''}</sub>`)),
         ...(pg.inversion ? [btn('inv', 'i')] : []),
       ];

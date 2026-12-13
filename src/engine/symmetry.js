@@ -56,9 +56,12 @@ export function pointGroup(m, tol) {
   if (P.every(p => len(sub(p, mul(u, dot(p, u)))) < tol)) return res(inversion ? 'D∞h' : 'C∞v', { linear: true, inversion, axes: [{ dir: u, n: Infinity }] });
   const axes = [], sAxes = [], planes = [];
   for (const d of directions(P, el)) {
-    for (let n = 8; n >= 2; n--) if (maps(P, el, p => rotAxis(p, d, (2 * Math.PI) / n), tol)) { axes.push({ dir: d, n }); break; }
+    // 거듭제곱까지 모두 맞아야 축이다 (허용 오차 안에서 C₆을 C₇로 읽지 않게)
+    const turn = (p, n, k) => rotAxis(p, d, (2 * Math.PI * k) / n);
+    const every = (order, f) => { for (let k = 1; k < order; k++) if (!maps(P, el, p => f(p, k), tol)) return false; return true; };
+    for (let n = 8; n >= 2; n--) if (every(n, (p, k) => turn(p, n, k))) { axes.push({ dir: d, n }); break; }
     if (maps(P, el, p => reflect(p, d), tol)) planes.push({ normal: d });
-    for (let n = 16; n >= 3; n--) if (maps(P, el, p => reflect(rotAxis(p, d, (2 * Math.PI) / n), d), tol)) { sAxes.push({ dir: d, n }); break; }
+    for (let n = 16; n >= 3; n--) if (every(n % 2 ? 2 * n : n, (p, k) => (k % 2 ? reflect(turn(p, n, k), d) : turn(p, n, k)))) { sAxes.push({ dir: d, n }); break; }
   }
   // 허용 오차 때문에 거의 같은 방향이 여러 번 잡히면 하나로
   const uniq = (list, key) => list.filter((x, i) => !list.slice(0, i).some(y => Math.abs(dot(x[key], y[key])) > 0.97 && x.n === y.n));

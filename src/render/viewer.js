@@ -364,9 +364,9 @@ export class Viewer {
     ctx.font = `700 13px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const label = (p, s) => { ctx.fillStyle = TH.acc; ctx.fillText(s, p[0], p[1]); };
     for (const e of list) {
-      if (e.type === 'axis') {
+      if (e.type === 'axis' || e.type === 'saxis') {
         const a = this.proj(add(c, mul(e.dir, R))), b = this.proj(sub(c, mul(e.dir, R)));
-        ctx.strokeStyle = TH.acc; ctx.lineWidth = 2; ctx.setLineDash([7, 5]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]);
+        ctx.strokeStyle = TH.acc; ctx.lineWidth = 2; ctx.setLineDash(e.type === 'saxis' ? [2, 4] : [7, 5]); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]);
         label(this.proj(add(c, mul(e.dir, R + 0.35))), e.label);
       } else if (e.type === 'plane') {
         const n = e.normal, u = norm(cross(n, Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])), v = cross(n, u);

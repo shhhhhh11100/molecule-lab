@@ -190,27 +190,31 @@ function findIso(m1, m2, accept) {
   };
   return rec(0) || (over ? null : false);
 }
+// 대응 f(m1 → m2)가 배열 d1을 d2로 옮기는가. nbs: m1 중심마다 무거운 이웃(번호순)
+const heavyOrder = (m1, d1) => { const A = adj(m1); return new Map([...d1.centers.keys()].map(c => [c, A[c].map(n => n.j).filter(j => !isH(m1, j)).sort((a, b) => a - b)])); };
+function carries(nbs, d1, d2, f) {
+  for (const [c, s] of d1.centers) {
+    const s2 = d2.centers.get(f[c]);
+    if (s2 === undefined) return false;
+    const nb = nbs.get(c).map(j => f[j]);
+    const order = nb.length === 3 ? [...nb, 1e9] : nb;   // H는 맨 뒤
+    if (s * permSign(order) !== s2) return false;
+  }
+  for (const b of d1.bonds) {
+    const t = d2.bonds.find(z => (z.a === f[b.a] && z.b === f[b.b]) || (z.a === f[b.b] && z.b === f[b.a]));
+    if (!t) return false;
+    const fwd = t.a === f[b.a], x = fwd ? f[b.x] : f[b.y], y = fwd ? f[b.y] : f[b.x];
+    let cis = t.cis;
+    if (x !== t.x) cis = !cis;
+    if (y !== t.y) cis = !cis;
+    if (cis !== b.cis) return false;
+  }
+  return true;
+}
 // 배열까지 같은 대응이 있는가
 function sameConfig(m1, d1, m2, d2) {
-  return findIso(m1, m2, (f, A2) => {
-    for (const [c, s] of d1.centers) {
-      const y = f[c], s2 = d2.centers.get(y);
-      if (s2 === undefined) return false;
-      const A = adj(m1), nb = A[c].map(n => n.j).filter(j => !isH(m1, j)).sort((a, b) => a - b).map(j => f[j]);
-      const order = nb.length === 3 ? [...nb, 1e9] : nb;   // H는 맨 뒤
-      if (s * permSign(order) !== s2) return false;
-    }
-    for (const b of d1.bonds) {
-      const t = d2.bonds.find(z => (z.a === f[b.a] && z.b === f[b.b]) || (z.a === f[b.b] && z.b === f[b.a]));
-      if (!t) return false;
-      const fwd = t.a === f[b.a], x = fwd ? f[b.x] : f[b.y], y = fwd ? f[b.y] : f[b.x];
-      let cis = t.cis;
-      if (x !== t.x) cis = !cis;
-      if (y !== t.y) cis = !cis;
-      if (cis !== b.cis) return false;
-    }
-    return true;
-  });
+  const nbs = heavyOrder(m1, d1);
+  return findIso(m1, m2, f => carries(nbs, d1, d2, f));
 }
 // 두 분자의 관계: 'same' | 'enantiomer' | 'diastereomer' | 'constitutional' | 'different' | null(너무 커서 모름)
 export function relation(m1, m2) {
@@ -229,13 +233,18 @@ export function relation(m1, m2) {
 /* 이 분자의 입체 이성질체 모두 세기.
    { elements, total, chiral(지금 분자가 손대칭성), meso(지금 분자가 메소), pairs(거울상 쌍 수), mesoCount, achiralCount } 너무 크면 null */
 export function stereoSummary(m) {
+  if (m.atoms.length > 150) return null;
   const d = describeStereo(m), cs = [...d.centers.keys()], n = cs.length + d.bonds.length;
   if (n > 8) return null;
+  // 연결이 같게 겹치는 대응(자기 동형)을 한 번만 찾아 배열마다 견준다
+  const autos = [];
+  if (findIso(m, m, f => { autos.push(f.slice()); return autos.length > 4000; }) !== false) return null;
+  const nbs = heavyOrder(m, d);
   const make = bits => ({
     centers: new Map(cs.map((c, i) => [c, bits >> i & 1 ? -d.centers.get(c) : d.centers.get(c)])),
     bonds: d.bonds.map((b, i) => (bits >> (cs.length + i) & 1 ? { ...b, cis: !b.cis } : b)),
   });
-  const same = (a, b) => sameConfig(m, a, m, b) === true;
+  const same = (a, b) => autos.some(f => carries(nbs, a, b, f));
   const list = [];
   for (let bits = 0; bits < 1 << n; bits++) { const x = make(bits); if (!list.some(y => same(x, y))) list.push(x); }
   const achiral = list.filter(x => same(mirrorDesc(x), x));

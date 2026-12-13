@@ -43,4 +43,10 @@ export default async function ({ ok }) {
     } catch (e) { bad.push(`${it.en}: ${e.message}`); }
   }
   ok(!bad.length, '2D 왕복 · ' + bad.join(' | '));
+  // 중심마다의 값 (SMILES에 적힌 원자 순서. 라벨을 정렬하면 부분입체를 가리지 못한다)
+  for (const [c, en, want] of [['Rx', 'penicillin', { 4: 'R', 5: 'R', 19: 'S' }], ['Rx', 'vitamin', { 2: 'S', 4: 'R' }], ['AA', 'L-threonine', { 1: 'R', 2: 'S' }],
+    ['AA', 'L-isoleucine', { 2: 'S', 4: 'S' }], ['CHO', 'D-glucose (', { 2: 'R', 4: 'S', 6: 'R', 8: 'R' }]]) {
+    const got = Object.fromEntries(M.stereoLabels(load(by(c, en))).centers.map(x => [x.i, x.rs]));
+    ok(JSON.stringify(got) === JSON.stringify(want), `${en}: ${JSON.stringify(got)}`);
+  }
 }
