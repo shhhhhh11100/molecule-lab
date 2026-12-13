@@ -6,7 +6,7 @@
 
 화면은 한국어와 영어로 볼 수 있습니다(머리띠 오른쪽 버튼).
 
-> **English:** Molecule Lab is a browser molecular model kit for General Chemistry (chapter 22, organic molecules). Build molecules in 3D and check hybridization, bond angles, σ/π bonds, functional groups, cis/trans isomers and IUPAC names; read and write XYZ, MOL and Gaussian input (.gjf) files. It also opens calculation results from Gaussian (.log, .fchk, .cube), ORCA, xtb and Molden files: optimization steps, vibrations with an IR spectrum, molecular orbital surfaces, ESP maps, atomic charges and the dipole moment. Switch the interface to English with the button at the top right. The library descriptions are still in Korean only.
+> **English:** Molecule Lab is a browser molecular model kit for General Chemistry (chapter 22, organic molecules). Build molecules in 3D and check hybridization, bond angles, σ/π bonds, functional groups, cis/trans isomers, IUPAC names, R/S and E/Z, Newman projections, chair conformers, point groups, resonance structures, diatomic MO diagrams and 2D drawing; read and write XYZ, MOL and Gaussian input (.gjf) files. It also opens calculation results from Gaussian (.log, .fchk, .cube), ORCA, xtb and Molden files: optimization steps, vibrations with an IR spectrum, molecular orbital surfaces, ESP maps, atomic charges and the dipole moment. Switch the interface to English with the button at the top right. The library descriptions are still in Korean only.
 
 ## 기능
 
@@ -19,7 +19,13 @@
 | **결합 회전** | 단일 결합을 막대로 돌려 봅니다. 이중 결합은 π 결합 때문에 돌지 않고, π 결합을 끊고 뒤집는 버튼으로 시스 ↔ 트랜스를 바꿉니다. |
 | **분석** | 분자식, 몰질량, 탄화수소 분류와 일반식(CₙH₂ₙ₊₂ 등) 확인, σ·π 결합 수, 탄소 혼성 개수, 작용기와 1°·2°·3° 분류, 시스·트랜스 판정, 고리의 결합각과 의자형·보트형 판정. |
 | **이름 짓기** | 줌달 22장 규칙(가장 긴 사슬, 다중 결합·주 작용기 우선, 낮은 위치 번호, 알파벳 순, 다이·트라이)으로 한국어·영어 IUPAC 이름과 관용명을 만듭니다. 사슬, 고리 하나, 벤젠 치환체(o·m·p), 알코올, 알데하이드, 케톤, 카복실산, 에스터, 에테르, 아민을 다룹니다. |
-| **22장 도감** | 교재 예제와 반응(치환, 첨가, 나이트로화 등)에 나오는 분자 86개를 단원별로 불러와 설명과 함께 봅니다. |
+| **도감** | 22장 교재 예제와 반응에 나오는 분자에 더해 L형 아미노산 20종, D형 당, 대표 약물, 반응 메커니즘(SN2·SN1·E2·E1·첨가·카보닐) 구조를 불러와 설명과 함께 봅니다. |
+| **입체화학** | CIP 순위로 R/S·E/Z를 붙이고, 카이랄·메소·입체 이성질체 수를 셉니다. 거울상을 만들거나 중심을 뒤집고, 두 분자가 같은지·거울상·부분입체·구조 이성질체인지 비교합니다. 라벨에서 R/S·E/Z를 3D에 표시할 수 있습니다. |
+| **형태** | 결합 하나를 골라 Newman 투영도와 톱질 모형을 보고 60°씩 돌립니다. 의자형 고리는 축·적도 표, 1,3-이축 상호작용, A값 추정, 고리 뒤집기를 봅니다. |
+| **2D 구조식** | 지금 분자의 뼈대 구조식(쐐기·점선 포함)을 보고, 그리기 칸에서 그려 3D로 만듭니다. |
+| **점군·대칭** | 지금 모양의 점군을 판정하고 Cₙ 축, 거울면, 대칭 중심을 3D에 표시합니다. VSEPR 모양 예제가 있습니다. |
+| **MO 도표** | 1·2주기 이원자 분자의 분자 궤도 채우기, 결합 차수, 자기성, s–p 혼합. |
+| **형식 전하·공명** | 형식 전하 계산표와 공명 구조(비공유 전자쌍, 기여 순위)를 봅니다. |
 | **이성질체 찾기** | C₄H₁₀, C₅H₁₂, C₆H₁₄, C₄H₈(시스·트랜스 포함), C₃H₈O, C₄H₉Cl, C₈H₁₀(o·m·p) 등의 이성질체를 직접 조립해 모두 찾습니다. 돌리거나 뒤집은 같은 분자는 중복으로 알려 줍니다. |
 | **언어** | 한국어·영어 화면. 머리띠 오른쪽 버튼으로 바꾸고, 고른 언어는 브라우저에 기억합니다(저장소를 쓸 수 없는 곳에서도 바뀝니다). 22장 도감의 설명문은 아직 한국어만 있습니다. |
 | **파일** | XYZ·MOL(V2000)·Gaussian 입력(.gjf/.com, 직교 좌표) 열기, XYZ·MOL·.gjf 저장(계산 줄, 전하, 스핀 다중도 지정), PNG 그림 저장. 파일을 무대에 끌어다 놓아도 열립니다. |
@@ -51,13 +57,13 @@ node build.js --check   # 올려 둔 index.html이 지금 소스로 빌드한 �
 
 | 위치 | 내용 |
 |---|---|
-| `src/engine/` | 분자 자료 구조, SMILES 읽기, 3D 좌표 생성, 구조 정리, 조립 연산, 분석, 이름 짓기, 파일 입출력 (브라우저·node 공용). 실패에는 언어와 상관없는 `code`를 붙입니다. |
+| `src/engine/` | 분자 자료 구조, SMILES 읽기(@ 배열 포함), 3D 좌표 생성, 구조 정리, 조립 연산, 분석, 이름 짓기, 파일 입출력, 입체화학·형태·2D 배치·점군·MO·공명 (브라우저·node 공용). 실패에는 언어와 상관없는 `code`를 붙입니다. |
 | `src/render/` | three.js 3D 보기(인스턴싱), 라벨·측정을 그리는 2D 겹 그림, p 오비탈, 원자·결합 고르기 |
 | `src/app/` | 화면과 조작 |
 | `src/i18n/` | 한국어·영어 문자열 표(`ko.js`, `en.js`)와 언어 바꾸기 |
 | `src/qc/` | 계산 결과 읽기(Gaussian·fchk·cube·ORCA·xtb·Molden), 기저 함수와 적분(겹침·쌍극자·ESP), 격자와 등치면(surface nets), 좌표계 맞추기 (브라우저·node 공용) |
 | `src/worker/` | 계산용 Web Worker(요청·응답, 진행률, 취소)와 계산 작업(MO 검사·전하·쌍극자, 오비탈·밀도 격자와 등치면·ESP). HTML 안에 묶여 Blob으로 뜹니다. |
-| `src/data/` | 22장 도감과 이성질체 찾기 문제 |
+| `src/data/` | 도감과 이성질체 찾기 문제 |
 | `src/style.css`, `src/shell.html` | 스타일과 페이지 뼈대 |
 | `build.js` | esbuild로 묶어 `index.html` 생성 |
 | `test.js`, `test/` | 검사. `test/data/`는 파서 검사용 예제 파일(출처와 라이선스: `test/data/README.md`) |
@@ -68,7 +74,7 @@ node build.js --check   # 올려 둔 index.html이 지금 소스로 빌드한 �
 
 ## 앞으로
 
-계산 결과 뷰어(M1)까지 마쳤습니다. 다음 단계에서는 유기화학 전공 기능(R/S·E/Z, Newman 투영도, 점군 등)과 작은 분자용 자체 계산 엔진(역장, 반경험, 비경험)을 붙일 계획입니다. 자세한 계획은 [ROADMAP.md](ROADMAP.md)에 있습니다.
+유기화학 전공·학부 공통 기능(M2)까지 마쳤습니다. 다음 단계에서는 작은 분자용 자체 계산 엔진(역장, 반경험, 비경험)을 붙일 계획입니다. 자세한 계획은 [ROADMAP.md](ROADMAP.md)에 있습니다.
 
 ## 라이선스
 
