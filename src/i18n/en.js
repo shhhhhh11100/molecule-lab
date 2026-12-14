@@ -793,7 +793,7 @@ export const en = {
   'res.warn.abSpin': '⟨S²⟩ = {s2}, larger than {ideal} for a pure spin state (spin contamination). This happens in unrestricted (UHF·UKS) calculations; read energies and spin densities with care.',
   'res.warn.abOptNotConv': 'The geometry optimization did not finish within the step limit (largest gradient {g} E<sub>h</sub>/bohr). Showing the last structure.',
   'res.warn.abImag': 'There are {n} imaginary frequencies. This structure is not an energy minimum (a transition state, or the optimization is not finished).',
-  'res.warn.abPushed': 'The first optimized structure had imaginary frequencies (a symmetric starting structure often stays on a saddle point), so it was pushed along those modes and optimized again ({n}×). The optimization steps show both runs in a row.',
+  'res.warn.abPushed': 'The first optimized structure had imaginary frequencies (a symmetric starting structure often stays on a saddle point), so it was pushed along those modes and optimized again ({n}×). The optimization steps show the runs in sequence.',
   'res.warn.abFreqNoOpt': 'Frequencies were computed at the current structure without optimizing it. Away from a minimum, frequencies and thermochemistry are not accurate. Use Optimize + frequencies.',
   'res.abE': 'Total energy ({m})',
   'res.abS2': '(pure spin state {v})',
