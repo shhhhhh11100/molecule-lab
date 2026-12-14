@@ -89,3 +89,16 @@ Gaussian 라이선스 없이 모을 수 있는 파일만 넣었습니다: **라�
   (열린 껍질은 `UHF DOUBLET|TRIPLET`). `.aux`에서 생성열, 원자 전하, 쌍극자 벡터, 기울기, 오비탈 에너지를 `ref.json`에 적습니다
   (원자 20개 이하는 오비탈 에너지 전부, 넘으면 HOMO 아래 8개 ~ LUMO 위 4개). 다시 만드는 데 10분쯤 걸립니다.
 - 라이선스: `ref.json`은 이 저장소와 같은 **MIT**. MOPAC은 값을 만드는 데만 썼습니다(매개변수는 `src/semi/nddo-data.js`, 고지는 저장소 README).
+
+## 6. 비경험 계산(HF·B3LYP) 기준값 — `pyscf-ab/` (M5)
+
+`test/ab.test.js`가 앱의 비경험 계산(`src/ab/`)을 견주는 기준값입니다.
+
+- 분자: [`pyscf-ab/export.js`](pyscf-ab/export.js)가 앱의 SMILES 읽기로 분자 42개(닫힌 껍질 36개 — 이온 [OH⁻]·[NH₄⁺], 3주기 원소, CBr·CI 포함 —
+  와 열린 껍질 6개: 메틸·하이드록실·아미노·비닐 라디칼, 삼중항 O₂·CH₂)를 만들고, 좌표를 정해진 씨앗으로 ±0.03 Å 흔들어 `mols.json`에 적습니다
+  (대칭이 우연히 맞아떨어지지 않게).
+- 만든 방법: [`pyscf-ab/make_ref.py`](pyscf-ab/make_ref.py)를 **PySCF 2.15.1**(libxc 7.1.2, Python 3.12.10, numpy 2.5.5, scipy 1.18.1)로 돌립니다.
+  분자 × 기저(STO-3G·3-21G·6-31G(d), Cartesian) × 방법(HF, B3LYP) 250개의 에너지, 오비탈 에너지, ⟨S²⟩, Mulliken 전하, 쌍극자, 기울기와,
+  9개 경우의 진동수(해석적 헤세), IR 세기(쌍극자의 중심 차분), 열화학(298.15 K)을 `ref.json`에 적습니다. 좌표는 앱의 bohr 상수로 바꿔 넣고,
+  SCF는 `conv_tol 1e-12`, B3LYP 격자는 기본값(level 3)에 `small_rho_cutoff = 0`입니다. 다시 만드는 데 13분쯤 걸립니다.
+- 라이선스: `mols.json`, `ref.json`은 이 저장소와 같은 **MIT**. PySCF는 값을 만드는 데만 썼습니다(기저 값과 Lebedev 격자의 고지는 저장소 README).
