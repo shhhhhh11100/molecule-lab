@@ -78,3 +78,14 @@ Gaussian 라이선스 없이 모을 수 있는 파일만 넣었습니다: **라�
   `rdEHTTools`(안에 YAeHMOP 2025.03.2, BSD-2-Clause)로 계산해 오비탈 에너지, Mulliken 전하, 전체 에너지, 작은 분자 6개의 겹침 행렬을 `ref.json`에 적습니다.
   설정은 YAeHMOP 기본값(가중 Wolfsberg–Helmholz, K = 1.75)입니다. YAeHMOP은 겹침 적분에서 1 bohr = 0.5292 Å를 씁니다.
 - 라이선스: `ref.json`은 이 저장소와 같은 **MIT**. RDKit·YAeHMOP은 값을 만드는 데만 썼습니다.
+
+## 5. AM1·PM3 기준값 — `mopac/` (M4)
+
+`test/nddo.test.js`가 앱의 AM1·PM3(`src/semi/nddo.js`)을 견주는 기준값입니다.
+
+- 만든 방법: [`mopac/make_ref.py`](mopac/make_ref.py)가 `mmff/mols.json`의 분자 218개 전부(이온 포함)와 열린 껍질 6개
+  (메틸·알릴·하이드록실 라디칼, 삼중항 O₂·CH₂, NO₂)를 **MOPAC v23.2.5**(Apache-2.0, `pip install mopactools` 0.1.4 안의 공유 라이브러리)로
+  주어진 좌표 그대로 계산합니다. 키워드: `1SCF PRECISE GEO-OK GRADIENTS NOMM LARGE SCFCRT=1.D-10 AUX(PRECISION=9) CHARGE=n`
+  (열린 껍질은 `UHF DOUBLET|TRIPLET`). `.aux`에서 생성열, 원자 전하, 쌍극자 벡터, 기울기, 오비탈 에너지를 `ref.json`에 적습니다
+  (원자 20개 이하는 오비탈 에너지 전부, 넘으면 HOMO 아래 8개 ~ LUMO 위 4개). 다시 만드는 데 10분쯤 걸립니다.
+- 라이선스: `ref.json`은 이 저장소와 같은 **MIT**. MOPAC은 값을 만드는 데만 썼습니다(매개변수는 `src/semi/nddo-data.js`, 고지는 저장소 README).
