@@ -69,3 +69,12 @@ Gaussian 라이선스 없이 모을 수 있는 파일만 넣었습니다: **라�
 - 앱에서 눈으로 보기 위한 64³ 격자 cube(`make_examples.py --demo DIR`)는 크기(각 약 3.8 MB) 때문에 넣지 않았습니다.
 - xtb 실행 파일로 `--molden` 출력과 허수 진동 예제를 직접 만들려 했으나 이 작업 환경에서 실행이 허용되지 않아 만들지 않았습니다.
   xtb 예제는 위 cclib 파일만 씁니다.
+
+## 4. 확장 휘켈(EHT) 기준값 — `eht/` (M4)
+
+`test/eht.test.js`가 앱의 확장 휘켈(`src/semi/eht.js`)과 STO 겹침 적분(`src/semi/sto.js`)을 견주는 기준값입니다.
+
+- 만든 방법: [`eht/make_ref.py`](eht/make_ref.py)가 `mmff/mols.json`의 분자 중 원자 26개 이하(205개)를 **RDKit 2026.09.3**의
+  `rdEHTTools`(안에 YAeHMOP 2025.03.2, BSD-2-Clause)로 계산해 오비탈 에너지, Mulliken 전하, 전체 에너지, 작은 분자 6개의 겹침 행렬을 `ref.json`에 적습니다.
+  설정은 YAeHMOP 기본값(가중 Wolfsberg–Helmholz, K = 1.75)입니다. YAeHMOP은 겹침 적분에서 1 bohr = 0.5292 Å를 씁니다.
+- 라이선스: `ref.json`은 이 저장소와 같은 **MIT**. RDKit·YAeHMOP은 값을 만드는 데만 썼습니다.
