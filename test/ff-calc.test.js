@@ -73,6 +73,13 @@ export default async function ({ ok }) {
     const rw = ffResult(w.m, { ...w.r, parts: energy(w.sys, w.r.x).parts, charges: w.sys.charges, converged: true, frames: [], freq: w.v.freq, ir: w.v.ir, redMass: w.v.redMass, modes: w.v.modes }, 'freq');
     ok(rw.vib.ir && rw.dipole && near(rw.dipole.tot, 2.1, 0.6) && near(rw.energy.total * 627.5094740631, w.r.E, 1e-9), 'ffResult: water IR, dipole ' + rw.dipole.tot.toFixed(2) + ' D, energy in Eh');
   }
+  // CO₂: MMFF94는 O를 형식 32(카복실산 이온형 O)로 두어 C–O가 단일 결합 길이(1.405 Å)·힘 상수(5.13 mdyn/Å)가 된다.
+  //   그래서 진동수가 실험보다 많이 낮다(MMFF94 자체의 한계). RDKit 2026.09.3과 같은 값인지만 확인(굽힌 구조의 에너지·기울기)
+  {
+    const m = fromSmiles('O=C=O'), sys = build(m), x = Float64Array.from([-1.3, 0.15, 0, 0, 0, 0.02, 1.25, 0.2, -0.05]), g = new Float64Array(9);
+    const E = energy(sys, x, g).total, ref = [96.066168, 6.664727, -3.122991, 56.754137, -0.672734, -0.649977, -152.820305, -5.991993, 3.772968];
+    ok(sys.types.join() === '32,4,32' && near(sys.terms.bond[0].r0, 1.405, 1e-9) && near(E, 16.69249395, 1e-7) && ref.every((v, i) => near(g[i], v, 1e-5)), 'CO2 matches RDKit MMFF94 (types 32,4,32, r0 1.405)');
+  }
   // 대칭인 출발 구조(아세톤: 메틸기가 가려진 안장점)에서도 허수 진동 없이 극소점까지
   {
     const o = await frequencies(fromSmiles('CC(=O)C'));
