@@ -12,6 +12,7 @@ import { createDraw } from './draw-ui.js';
 import { createMO } from './mo-ui.js';
 import { createFF } from './ff-ui.js';
 import { createSemi } from './semi-ui.js';
+import { createAb } from './ab-ui.js';
 import { t, has, lang, initLang, setLang, onLang, LANGS, LANG_NAMES } from '../i18n/index.js';
 const DATA = { LIB, CHAL };
 const $ = s => document.querySelector(s);
@@ -391,9 +392,9 @@ function renderRotbar() {
 /* ---------- 오른쪽 칸 전체 ---------- */
 function renderSide() {
   document.querySelectorAll('.stabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab)));
-  ['ana', 'd2', 'mo', 'lib', 'iso', 'ff', 'semi', 'res'].forEach(k => { $('#p-' + k).hidden = S.tab !== k; });
+  ['ana', 'd2', 'mo', 'lib', 'iso', 'ff', 'semi', 'ab', 'res'].forEach(k => { $('#p-' + k).hidden = S.tab !== k; });
   if (S.tab !== 'semi') SEMI.leave();
-  if (S.tab === 'ana') renderAna(); else if (S.tab === 'd2') DRAW.render(); else if (S.tab === 'mo') MODIAG.render(); else if (S.tab === 'lib') renderLib(); else if (S.tab === 'iso') renderIso(); else if (S.tab === 'ff') FF.render(); else if (S.tab === 'semi') SEMI.render(); else RES.render();
+  if (S.tab === 'ana') renderAna(); else if (S.tab === 'd2') DRAW.render(); else if (S.tab === 'mo') MODIAG.render(); else if (S.tab === 'lib') renderLib(); else if (S.tab === 'iso') renderIso(); else if (S.tab === 'ff') FF.render(); else if (S.tab === 'semi') SEMI.render(); else if (S.tab === 'ab') AB.render(); else RES.render();
 }
 function syncViewer() {
   V.sel = new Set(S.sel >= 0 ? [S.sel] : []); V.selBond = S.tool === 'rotate' ? S.rotBond : S.selBond; V.measure = S.measure.slice(); V.hl = S.hl;
@@ -501,6 +502,8 @@ const MODIAG = createMO({ MOL });
 const FF = createFF({ S, V, MOL, $, esc, status, engText, commit, compute, RES, renderSide });
 // 반경험 양자 계산 탭: 휘켈·확장 휘켈·AM1·PM3 (worker/semi.js)
 const SEMI = createSemi({ S, V, MOL, $, esc, status, engText, compute, RES, renderSide });
+// 비경험 계산 탭: HF·B3LYP (worker/ab.js)
+const AB = createAb({ S, MOL, $, esc, status, engText, compute, RES });
 
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click', e => {
@@ -543,7 +546,7 @@ document.addEventListener('click', e => {
     case 'lang': setLang(v); break;
     case 'drawNew': case 'drawEdit': DRAW.acts[b.dataset.act](); break;
     case 'moPick': MODIAG.acts.moPick(b); break;
-    default: if (!ORG.act(b.dataset.act, b) && !FF.act(b.dataset.act, b) && !SEMI.act(b.dataset.act, b)) RES.act(b.dataset.act, b);
+    default: if (!ORG.act(b.dataset.act, b) && !FF.act(b.dataset.act, b) && !SEMI.act(b.dataset.act, b) && !AB.act(b.dataset.act, b)) RES.act(b.dataset.act, b);
   }
 });
 document.addEventListener('submit', e => {

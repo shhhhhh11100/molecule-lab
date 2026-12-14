@@ -2,15 +2,18 @@
    args와 결과는 structuredClone 되는 값만(함수·DOM 안 됨). 분자는 { atoms, bonds } 그대로 보내면 된다.
    M0: 뼈대를 시험하는 작업. M1: 계산 결과 파일의 격자·등치면·ESP·전하·쌍극자(worker/qc.js)
    M3: 역장(MMFF94) 최적화·진동수·형태 찾기·이면각 스캔(worker/ff.js)
-   M4: 반경험 양자 계산 — 휘켈, 확장 휘켈, AM1·PM3(worker/semi.js) */
+   M4: 반경험 양자 계산 — 휘켈, 확장 휘켈, AM1·PM3(worker/semi.js)
+   M5: 비경험 계산 — HF·B3LYP 한 점·최적화·진동수(worker/ab.js) */
 import { QC_TASKS } from './qc.js';
 import { FF_TASKS } from './ff.js';
 import { SEMI_TASKS } from './semi.js';
+import { AB_TASKS } from './ab.js';
 
 export const TASKS = {
   ...QC_TASKS,
   ...FF_TASKS,
   ...SEMI_TASKS,
+  ...AB_TASKS,
 
   // 왕복 확인: 받은 값을 그대로 돌려준다
   ping: args => ({ echo: args === undefined ? null : args }),

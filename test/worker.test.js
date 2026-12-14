@@ -69,6 +69,11 @@ export default async function ({ ok }) {
       ok(h.systems.length === 1 && Math.abs(h.systems[0].x[0] - 1) < 1e-9 && h.normals.length === 2, name + ': semi.huckel round trip');
       const e7 = await C.run('semi.eht', { mol: { atoms: [{ el: 'Xe', p: [0, 0, 0], q: 0 }], bonds: [] } }).done.catch(e => e);
       ok(e7.code === 'semiElement' && e7.params && e7.params.el === 'Xe', name + ': semi error keeps code ' + e7.code);
+      // 비경험 작업(M5): 실제 기저·MO 계수·진동이 작업자를 건너온다
+      const a = await C.run('ab.run', { mol, method: 'HF', basis: 'STO-3G', task: 'freq' }).done;
+      ok(a.format === 'ab' && a.mo.alpha.C instanceof Float64Array && a.basis.nbf === 7 && a.ab.converged && a.vib.freq.length === 3 && a.vib.modes[0] instanceof Float64Array && a.energy.zpeCorr > 0.01 && a.charges.ab.length === 3, name + ': ab.run round trip ' + (a.ab && a.ab.energy));
+      const e8 = await C.run('ab.run', { mol: { atoms: [{ el: 'I', p: [0, 0, 0], q: 0 }, { el: 'H', p: [1.6, 0, 0], q: 0 }], bonds: [] }, basis: '6-31G(d)' }).done.catch(e => e);
+      ok(e8.code === 'abNoBasis' && e8.params && e8.params.el === 'I', name + ': ab error keeps code ' + e8.code);
     }
     // 강제 취소: 양보하지 않는 작업은 작업자를 끝내고 새로 띄운다. 뒤에 줄 선 작업은 새 작업자가 한다
     if (name !== 'inline') {

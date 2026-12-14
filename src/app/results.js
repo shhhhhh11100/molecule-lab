@@ -95,15 +95,15 @@ export function createResults(ctx) {
   const orbCubes = R => R.grids.map((g, gi) => ({ g, gi })).filter(x => x.g.kind === 'orbital' || x.g.kind === 'density' || x.g.kind === 'field');
   function chargeSets(R) {
     const L = Object.keys(R.charges).filter(k => R.atoms && R.charges[k] && R.charges[k].length === R.atoms.length).map(k => ({ k, q: R.charges[k] }));
-    // 반경험 결과의 기저는 그림용(STO-6G)이라 그 위의 Mulliken은 방법의 전하가 아니다 → 넣지 않는다
-    if (calcOK() && !V3.ecp && V3.calc.mulliken && R.format !== 'semi') L.push({ k: 'calc', q: V3.calc.mulliken });
+    // 반경험 결과의 기저는 그림용(STO-6G)이라 그 위의 Mulliken은 방법의 전하가 아니다 → 넣지 않는다. 비경험 결과는 같은 값이 이미 있다
+    if (calcOK() && !V3.ecp && V3.calc.mulliken && R.format !== 'semi' && R.format !== 'ab') L.push({ k: 'calc', q: V3.calc.mulliken });
     return L;
   }
   const curSet = () => { const L = chargeSets(S.res); return L.find(x => x.k === V3.qset) || L[0] || null; };
   function dipoleInfo(R) {
     const file = R.dipole ? { v: R.dipole.v, tot: R.dipole.tot } : null;
     let calc = null;
-    if (calcOK() && !V3.ecp && V3.calc.dipole && !(R.format === 'semi' && R.dipole)) {   // AM1·PM3는 자기 쌍극자가 있다(그림용 기저 위 값은 쓰지 않는다)
+    if (calcOK() && !V3.ecp && V3.calc.dipole && !((R.format === 'semi' || R.format === 'ab') && R.dipole)) {   // AM1·PM3는 자기 쌍극자가 있다(그림용 기저 위 값은 쓰지 않는다)
       let v = V3.calc.dipole.map(x => x * Q.DEBYE);
       if (R.moFrame && R.moFrame.T) v = rotate(R.moFrame.T.R, v);
       calc = { v, tot: Math.hypot(...v) };
@@ -388,13 +388,20 @@ export function createResults(ctx) {
       if (s.eTot != null) row(t('res.semiEtot'), `${sgn(s.eTot, 4)} eV <span class="sub">(${sgn(E.total, 6)} E<sub>h</sub>)</span>`);
       if (s.Etot != null) row(t('res.ehtE'), `${sgn(s.Etot, 4)} eV`);
       if (s.iter != null) row(t('res.semiScf'), `<span class="tag ${s.converged ? 'ok' : 'no'}">${t(s.converged ? 'res.semiScfOk' : 'res.semiScfNo', { n: s.iter })}</span>`);
+    } else if (R.ab) {
+      const a = R.ab;
+      row(t('res.abE', { m: esc(R.method) }), `<b>${sgn(a.energy, 8)}</b> E<sub>h</sub>`);
+      row(t('res.semiScf'), `<span class="tag ${a.converged ? 'ok' : 'no'}">${t(a.converged ? 'res.semiScfOk' : 'res.semiScfNo', { n: a.iter })}</span>`);
+      if (a.uhf && a.s2 != null) row('⟨S²⟩', `${a.s2.toFixed(4)} <span class="sub">${t('res.abS2', { v: ((R.mult - 1) / 2 * ((R.mult + 1) / 2)).toFixed(2) })}</span>`);
+      row(t('res.abBasis'), t('res.abBasisV', { b: esc(a.basis), n: a.nbf }) + (a.grid ? ` <span class="sub">${t('res.abGrid', { n: a.grid })}</span>` : ''));
     } else if (E.total != null) row(t('res.energy'), `${sgn(E.total, 6)} E<sub>h</sub>`);
     if (E.mp2 != null && E.scf != null) row(t('res.scf'), `${sgn(E.scf, 6)} E<sub>h</sub>`);
     if (E.zpeCorr != null) row(t('res.zpe'), `${sgn(E.zpeCorr, 6)} E<sub>h</sub> <span class="sub">(${(E.zpeCorr * Q.KCAL).toFixed(2)} kcal/mol)</span>`);
     if (E.h != null) row(t('res.h'), `${sgn(E.h, 6)} E<sub>h</sub>`);
     if (E.g != null) row(t('res.g'), `${sgn(E.g, 6)} E<sub>h</sub>`);
+    if (R.ab && R.ab.thermo) row(t('res.abThermo'), t('res.abThermoV', { T: R.ab.thermo.T.toFixed(2), s: R.ab.thermo.sigma, g: esc(R.ab.thermo.group || 'C1') }));
     if (R.opt) {
-      const n = R.ff ? R.ff.iter : R.semi && R.semi.optIter != null ? R.semi.optIter : R.frames.length, k = R.opt.converged ? 'res.optYes' : R.opt.converged === false ? 'res.optNo' : 'res.optSteps';
+      const n = R.ff ? R.ff.iter : R.semi && R.semi.optIter != null ? R.semi.optIter : R.ab && R.ab.optIter != null ? R.ab.optIter : R.frames.length, k = R.opt.converged ? 'res.optYes' : R.opt.converged === false ? 'res.optNo' : 'res.optSteps';
       row(t('res.opt'), `<span class="tag ${R.opt.converged ? 'ok' : R.opt.converged === false ? 'no' : ''}">${t(k, { n })}</span>`);
     }
     if (R.stationary != null) row(t('res.stationary'), t(R.stationary ? 'res.stationaryYes' : 'res.stationaryNo'));
@@ -667,7 +674,7 @@ export function createResults(ctx) {
     if (!D.use) h += `<p class="sub">${V3.calc === 'busy' ? t('res.checking') : t('res.noDipole')}</p>`;
     else {
       const row = (lab, d) => `<dt>${lab}</dt><dd><b>${d.tot.toFixed(3)} D</b> <span class="sub">(x ${sgn(d.v[0], 3)}, y ${sgn(d.v[1], 3)}, z ${sgn(d.v[2], 3)})</span></dd>`;
-      h += `<dl class="kv res">${D.file ? row(R.format === 'mmff' || R.format === 'semi' ? t('res.dipApp', { m: esc(R.method) }) : t('res.dipFile'), D.file) : ''}${D.calc ? row(t('res.dipCalc'), D.calc) : ''}</dl>`;
+      h += `<dl class="kv res">${D.file ? row(R.format === 'mmff' || R.format === 'semi' || R.format === 'ab' ? t('res.dipApp', { m: esc(R.method) }) : t('res.dipFile'), D.file) : ''}${D.calc ? row(t('res.dipCalc'), D.calc) : ''}</dl>`;
       h += `<div class="ctl"><label class="chk"><input type="checkbox" id="rdipshow"${V3.dipShow ? ' checked' : ''}> ${t('res.dipShow')}</label></div>`;
       h += `<div class="rrow"><label for="rdipconv">${t('res.dipConv')}</label><select id="rdipconv"><option value="chem"${V3.dipConv === 'chem' ? ' selected' : ''}>${t('res.dipChem')}</option><option value="phys"${V3.dipConv === 'phys' ? ' selected' : ''}>${t('res.dipPhys')}</option></select></div>`;
       h += `<p class="sub">${t(V3.dipConv === 'chem' ? 'res.dipNoteChem' : 'res.dipNotePhys')}</p>`;
