@@ -51,6 +51,19 @@ Gaussian 라이선스 없이 모을 수 있는 파일만 넣었습니다: **라�
 | `oh_uhf.molden`, `oh_uhf_ref.json` | OH 라디칼 UHF/6-31G*(순수 d), α·β 오비탈 | 열린 껍질(α·β 따로) 읽기 |
 | `nh3_planar_freq.molden`, `nh3_planar_ref.json` | 평면 NH₃(전이 상태) RHF/6-31G* 진동 | 허수 진동수(음수로 저장) 표시, IR 세기 |
 
+## 3. MMFF94 역장 기준값 — `mmff/` (M3)
+
+`test/mmff.test.js`가 앱의 MMFF94 역장(`src/ff/`)을 견주는 기준값입니다.
+
+- 만든 방법: [`mmff/export.js`](mmff/export.js)가 앱 엔진으로 분자 218개(도감 전체, 이성질체 찾기 답, 원자 형식을 고루 덮는 분자)의 3D 구조를
+  만들어 좌표를 조금 흔든 뒤 MOL(케쿨레, 수소 포함)로 `mols.json`에 적습니다. [`mmff/make_ref.py`](mmff/make_ref.py)가 그 MOL을
+  **RDKit 2026.09.3**(pip wheel, Python 3.12)으로 읽어 MMFF94 원자 형식, 부분 전하, 항별 에너지, 기울기, 최적화한 에너지를 `ref.json`에 적습니다.
+  설정은 MMFF94(MMFF94s 아님), 유전 상수 1, 조각끼리의 비결합 상호작용 무시(RDKit 기본값)입니다.
+- 라이선스: 두 JSON 파일은 이 저장소와 같은 **MIT**. RDKit(BSD-3-Clause)은 값을 만드는 데만 썼습니다.
+- 매개변수 표 `src/ff/mmff-data.js`는 [`tools/make-mmff-params.js`](../../tools/make-mmff-params.js)가 RDKit 저장소
+  커밋 `057d181669e921cd431cba56c067293264145bcb`의 `Code/ForceField/MMFF/Params.cpp`에서 만듭니다.
+  표 원본은 Merck가 공개한 MMFF94 매개변수 파일이며("Copyright (c) Merck and Co., Inc., 1994, 1995, 1996"), RDKit이 배포하는 것과 같은 값입니다.
+
 ## 이 폴더 밖에서 만든 것(저장소에 넣지 않음)
 
 - 앱에서 눈으로 보기 위한 64³ 격자 cube(`make_examples.py --demo DIR`)는 크기(각 약 3.8 MB) 때문에 넣지 않았습니다.
