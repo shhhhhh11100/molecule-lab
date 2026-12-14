@@ -1,5 +1,5 @@
 /* semi/eht.js — 확장 휘켈(EHT, Hoffmann 1963). 브라우저·node 공용, 화면 글자 없음
-   매개변수와 약속은 YAeHMOP(G. Landrum, BSD-2-Clause; RDKit rdEHTTools가 쓰는 것)의 기본값을 따른다:
+   매개변수와 약속은 YAeHMOP(Copyright (C) 1995 Greg Landrum, BSD-2-Clause, 원문: src/semi/LICENSE-YAeHMOP.txt; RDKit rdEHTTools가 쓰는 것)의 기본값을 따른다:
      · 원자가 STO 하나씩(단일 ζ), H_ii = 원자가 상태 이온화 에너지(eV) — 표 EHT_PARAMS
      · 가중 Wolfsberg–Helmholz: H_ij = κ (H_ii + H_jj)/2 · S_ij,  κ = K + Δ² + Δ⁴(1 − K),  Δ = (H_ii − H_jj)/(H_ii + H_jj),  K = 1.75
      · 겹침 적분의 길이 변환 1 bohr = 0.5292 Å (YAeHMOP R_overlap_mat.c의 AUI = 1/0.5292)

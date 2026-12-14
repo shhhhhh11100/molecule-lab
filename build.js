@@ -44,6 +44,19 @@ function ffNotice() {
     ...lf(read('src/ff/LICENSE-RDKit.txt')).trim().split('\n').map(s => s ? '  ' + s : '')];
 }
 
+// 반경험 계산(M4)의 출처: AM1·PM3 매개변수와 식은 MOPAC(Apache-2.0), 확장 휘켈 매개변수는 YAeHMOP(BSD-2-Clause)
+function semiNotice() {
+  const head = read('src/semi/nddo-data.js').split('\n').slice(0, 6).join('\n');
+  const sha = (head.match(/커밋 ([0-9a-f]{40})/) || [])[1];
+  if (!sha) throw new Error('nddo-data.js 머리말에서 MOPAC 커밋을 찾을 수 없어요');
+  const lic = f => lf(read(f)).trim().split('\n').map(s => (s ? '  ' + s : ''));
+  return ['', `  이 파일의 AM1·PM3 매개변수(src/semi/nddo-data.js)는 MOPAC(https://github.com/openmopac/mopac, 커밋 ${sha}, v23.2.5)에서 옮겼고,`,
+    '  반경험 계산 코드(src/semi/nddo.js)도 MOPAC 구현을 따랐습니다. Copyright 2021 Virginia Polytechnic Institute and State University.',
+    '  MOPAC 라이선스 (Apache License 2.0):', '', ...lic('src/semi/LICENSE-MOPAC.txt'),
+    '', '  확장 휘켈 매개변수(src/semi/eht.js)는 YAeHMOP(https://github.com/greglandrum/yaehmop)의 기본값을 따랐습니다.',
+    '  YAeHMOP 라이선스:', '', ...lic('src/semi/LICENSE-YAeHMOP.txt')];
+}
+
 // 계산 작업자 번들: 본 번들 안에 문자열로 들어가 Blob URL로 뜬다 (src/worker/client.js)
 export async function buildWorker() {
   const r = await esbuild.build({ ...common, entryPoints: ['src/worker/entry.js'] });
@@ -63,6 +76,7 @@ export async function build() {
     '  이 파일은 빌드 결과물입니다. 원본은 저장소의 src/ 에 있어요.',
     ...libs.flatMap(l => ['', `  이 파일에는 ${l.name} ${l.version} (${l.license})이 들어 있습니다:`, '', ...l.text.split('\n').map(s => s ? '  ' + s : '')]),
     ...ffNotice(),
+    ...semiNotice(),
     '-->'].join('\n');
   if (notice.slice(4, -3).includes('--')) throw new Error('라이선스 고지에 -- 가 있어 HTML 주석에 넣을 수 없어요');
   let html = read('src/shell.html');
