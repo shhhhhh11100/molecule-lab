@@ -57,6 +57,15 @@ function semiNotice() {
     '  YAeHMOP 라이선스:', '', ...lic('src/semi/LICENSE-YAeHMOP.txt')];
 }
 
+// 비경험 계산(M5)의 출처: 기저 함수 값과 Lebedev 각도 격자는 PySCF 2.15.1(Apache-2.0)에서 옮겼다
+function abNotice() {
+  const lic = f => lf(read(f)).trim().split('\n').map(s => (s ? '  ' + s.replace(/-{2,}/g, m => '‒'.repeat(m.length)) : ''));
+  return ['', '  이 파일의 기저 함수 값(src/ab/basis-data.js: STO-3G, 3-21G, 6-31G(d))과 Lebedev 각도 격자(src/ab/lebedev.js)는',
+    '  PySCF 2.15.1(https://github.com/pyscf/pyscf)에서 옮겼습니다(기저 파일은 EMSL Basis Set Exchange에서 온 것).',
+    '  비경험 계산 코드(src/ab/)는 PySCF의 계산 방식(B3LYP 정의, DFT 격자)을 따랐습니다. Copyright 2014-2024 The PySCF Developers.',
+    '  PySCF 라이선스 (Apache License 2.0):', '', ...lic('src/ab/LICENSE-PySCF.txt'), '', '  PySCF NOTICE:', '', ...lic('src/ab/NOTICE-PySCF.txt')];
+}
+
 // 계산 작업자 번들: 본 번들 안에 문자열로 들어가 Blob URL로 뜬다 (src/worker/client.js)
 export async function buildWorker() {
   const r = await esbuild.build({ ...common, entryPoints: ['src/worker/entry.js'] });
@@ -77,6 +86,7 @@ export async function build() {
     ...libs.flatMap(l => ['', `  이 파일에는 ${l.name} ${l.version} (${l.license})이 들어 있습니다:`, '', ...l.text.split('\n').map(s => s ? '  ' + s : '')]),
     ...ffNotice(),
     ...semiNotice(),
+    ...abNotice(),
     '-->'].join('\n');
   if (notice.slice(4, -3).includes('--')) throw new Error('라이선스 고지에 -- 가 있어 HTML 주석에 넣을 수 없어요');
   let html = read('src/shell.html');
