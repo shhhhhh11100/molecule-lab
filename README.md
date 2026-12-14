@@ -30,8 +30,9 @@
 | **언어** | 한국어·영어 화면. 머리띠 오른쪽 버튼으로 바꾸고, 고른 언어는 브라우저에 기억합니다(저장소를 쓸 수 없는 곳에서도 바뀝니다). 도감의 설명문은 아직 한국어만 있습니다. |
 | **파일** | XYZ·MOL(V2000)·Gaussian 입력(.gjf/.com, 직교 좌표) 열기, XYZ·MOL·.gjf 저장(계산 줄, 전하, 스핀 다중도 지정), PNG 그림 저장. 파일을 무대에 끌어다 놓아도 열립니다. |
 | **계산 결과** | Gaussian(.log·.out, .fchk, .cube), ORCA(.out), xtb(화면 출력, xtbopt.log, g98.out, vibspectrum), Molden 파일을 열어 오른쪽 **계산 결과** 칸에서 봅니다. 최적화 단계 재생과 에너지·수렴 그래프, 진동 모드 움직임과 변위 화살표, IR 스펙트럼(선폭, 스케일 인자, 허수 진동수 표시), MO 에너지 준위도와 HOMO·LUMO 등치면(± 위상 색, 등치값 조절), 전자 밀도 면에 칠한 ESP, 원자 전하(Mulliken·Löwdin 등)와 쌍극자 화살표, 계산 요약. 불러온 구조로 분석·이름·측정·저장을 그대로 씁니다. |
+| **역장 계산** | 오른쪽 **역장 계산** 탭에서 지금 분자를 MMFF94 역장으로 **구조 최적화**(단계 재생), **진동수·IR**(진동 움직임·변위 화살표·스펙트럼), **형태 이성질체 찾기**(에너지 차이와 25 °C 비율), **이면각 스캔**(뷰테인 회전, 사이클로헥세인 고리 뒤집기 경로의 에너지 곡선)을 합니다. 계산은 백그라운드 작업자에서 돌고, 결과는 '역장 값(근사)'으로 표시합니다. |
 
-> 이 앱은 SCF 같은 양자화학 계산을 직접 하지 않습니다. `.gjf` 파일은 Gaussian 같은 계산 프로그램에서 계산하도록 만드는 입력 파일이고, 계산 결과는 그 프로그램이 만든 파일을 읽어 보여 줍니다. Gaussian은 Gaussian, Inc.의 상표이며 이 프로젝트와 관계가 없습니다.
+> 이 앱이 직접 하는 계산은 역장(MMFF94)뿐이고, SCF 같은 양자화학 계산은 하지 않습니다. `.gjf` 파일은 Gaussian 같은 계산 프로그램에서 계산하도록 만드는 입력 파일이고, 계산 결과는 그 프로그램이 만든 파일을 읽어 보여 줍니다. Gaussian은 Gaussian, Inc.의 상표이며 이 프로젝트와 관계가 없습니다.
 
 ## 계산 결과 보기
 
@@ -62,10 +63,12 @@ node build.js --check   # 올려 둔 index.html이 지금 소스로 빌드한 �
 | `src/app/` | 화면과 조작 |
 | `src/i18n/` | 한국어·영어 문자열 표(`ko.js`, `en.js`)와 언어 바꾸기 |
 | `src/qc/` | 계산 결과 읽기(Gaussian·fchk·cube·ORCA·xtb·Molden), 기저 함수와 적분(겹침·쌍극자·ESP), 격자와 등치면(surface nets), 좌표계 맞추기 (브라우저·node 공용) |
-| `src/worker/` | 계산용 Web Worker(요청·응답, 진행률, 취소)와 계산 작업(MO 검사·전하·쌍극자, 오비탈·밀도 격자와 등치면·ESP). HTML 안에 묶여 Blob으로 뜹니다. |
+| `src/ff/` | MMFF94 역장: 원자 형식·부분 전하(`typing.js`), 에너지와 해석적 기울기(`mmff.js`), 매개변수 표(`mmff-data.js`, 자동 생성), L-BFGS 최적화(`opt.js`), 수치 진동수·IR(`vib.js`), 형태 찾기·이면각 스캔(`conf.js`) (브라우저·node 공용) |
+| `src/worker/` | 계산용 Web Worker(요청·응답, 진행률, 취소)와 계산 작업(MO 검사·전하·쌍극자, 오비탈·밀도 격자와 등치면·ESP, 역장 최적화·진동수·형태 찾기·스캔). HTML 안에 묶여 Blob으로 뜹니다. |
 | `src/data/` | 도감과 이성질체 찾기 문제 |
 | `src/style.css`, `src/shell.html` | 스타일과 페이지 뼈대 |
 | `build.js` | esbuild로 묶어 `index.html` 생성 |
+| `tools/make-mmff-params.js` | RDKit `Params.cpp`에서 `src/ff/mmff-data.js`를 만듭니다 |
 | `test.js`, `test/` | 검사. `test/data/`는 파서 검사용 예제 파일(출처와 라이선스: `test/data/README.md`) |
 
 `index.html`은 빌드 결과물이므로 직접 고치지 말고 `src/`를 고친 뒤 다시 빌드해 함께 커밋하세요. GitHub Actions가 push·PR마다 `npm ci` → `npm test` → `node build.js --check`를 돌립니다. GitHub Pages는 main 브랜치의 `index.html`을 그대로 내보냅니다.
@@ -74,12 +77,14 @@ node build.js --check   # 올려 둔 index.html이 지금 소스로 빌드한 �
 
 ## 앞으로
 
-유기화학 전공·학부 공통 기능(M2)까지 마쳤습니다. 다음 단계에서는 작은 분자용 자체 계산 엔진(역장, 반경험, 비경험)을 붙일 계획입니다. 자세한 계획은 [ROADMAP.md](ROADMAP.md)에 있습니다.
+역장 계산(M3)까지 마쳤습니다. 다음 단계에서는 작은 분자용 반경험·비경험 양자 계산을 붙일 계획입니다. 자세한 계획은 [ROADMAP.md](ROADMAP.md)에 있습니다.
 
 ## 라이선스
 
 MIT. [LICENSE](LICENSE)를 보세요.
 
 `index.html`에는 [three.js](https://threejs.org/)(MIT, Copyright © 2010-2026 three.js authors)가 함께 묶여 있고, 그 라이선스 전문은 `index.html` 맨 위 주석에 있습니다.
+
+MMFF94 매개변수 표(`src/ff/mmff-data.js`)는 [RDKit](https://github.com/rdkit/rdkit)(BSD-3-Clause)의 `Params.cpp`에서 옮겼고, 표 원본은 Merck의 MMFF94 매개변수 파일(Copyright © Merck and Co., Inc., 1994, 1995, 1996)입니다. 역장 계산 코드도 RDKit 구현을 따랐습니다. RDKit 라이선스 원문은 `src/ff/LICENSE-RDKit.txt`와 `index.html` 맨 위 주석에 있습니다.
 
 `test/data/cclib/`의 예제 파일은 [cclib](https://github.com/cclib/cclib) 프로젝트의 회귀 데이터로 BSD-3-Clause입니다(고지문: `test/data/cclib/LICENSE`). 앱(`index.html`)에는 들어가지 않습니다.

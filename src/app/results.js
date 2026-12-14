@@ -21,6 +21,7 @@ const signed = v => (v > 0 ? '+' : v < 0 ? MINUS : '') + Math.abs(v);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // 지금 결과에 더하기만 하는 형식
 const ADDON = new Set(['cube', 'vibspectrum', 'g98']);
+const FF_TERMS = ['bond', 'angle', 'stbn', 'oop', 'tor', 'vdw', 'ele'];
 const VIB_COLOR = '#f08c00', DIP_COLOR = '#d6336c';
 const SERIES = ['#1c7ed6', '#e8590c', '#2f9e44', '#ae3ec9', '#f59f00'];
 // IR 스케일 인자: NIST CCCBDB Release 22 (2022년 5월), https://cccbdb.nist.gov/vsfx.asp
@@ -161,6 +162,14 @@ export function createResults(ctx) {
       renderSide(); ctx.syncViewer();
       status(() => t('st.resNoGeom', { files: names }) + skip + fail, 'warn');
     }
+  }
+  // 앱이 계산한 결과(역장: qc/ff.js)를 연다. 분자는 계산한 것의 결합을 그대로 쓰고, 고치기 전 분자는 되돌리기 기록에 남는다
+  function openComputed(res, sub) {
+    settle(); dropSurfaces(); V3 = fresh();
+    V3.sub = sub || 'sum';
+    S.res = res; S.tab = 'res';
+    S.resMol = Q.resultMol(res);
+    loadMol(S.resMol);
   }
   const sameAtoms = (a, b) => !a || !b || (a.length === b.length && a.every((x, i) => x.z === b[i].z));
 
@@ -368,13 +377,16 @@ export function createResults(ctx) {
     if (R.method || R.basisSet) row(t('res.method'), esc([R.method, R.basisSet].filter(Boolean).join(' / ')));
     if (R.atoms) row(t('res.atoms'), t('res.atomsV', { n: R.atoms.length }));
     if (R.charge != null) row(t('res.chargeMult'), R.mult != null ? t('res.chargeMultV', { q: signed(R.charge), m: R.mult }) : t('res.chargeV', { q: signed(R.charge) }));
-    if (E.total != null) row(t('res.energy'), `${sgn(E.total, 6)} E<sub>h</sub>`);
+    if (R.ff) {
+      row(t('res.ffE'), `${sgn(R.ff.E, 2)} kcal/mol`);
+      row(t('res.ffTerms'), FF_TERMS.map(k => `<span class="nw">${t('ff.term.' + k)} ${sgn(R.ff.parts[k], 2)}</span>`).join(' · '));
+    } else if (E.total != null) row(t('res.energy'), `${sgn(E.total, 6)} E<sub>h</sub>`);
     if (E.mp2 != null && E.scf != null) row(t('res.scf'), `${sgn(E.scf, 6)} E<sub>h</sub>`);
     if (E.zpeCorr != null) row(t('res.zpe'), `${sgn(E.zpeCorr, 6)} E<sub>h</sub> <span class="sub">(${(E.zpeCorr * Q.KCAL).toFixed(2)} kcal/mol)</span>`);
     if (E.h != null) row(t('res.h'), `${sgn(E.h, 6)} E<sub>h</sub>`);
     if (E.g != null) row(t('res.g'), `${sgn(E.g, 6)} E<sub>h</sub>`);
     if (R.opt) {
-      const n = R.frames.length, k = R.opt.converged ? 'res.optYes' : R.opt.converged === false ? 'res.optNo' : 'res.optSteps';
+      const n = R.ff ? R.ff.iter : R.frames.length, k = R.opt.converged ? 'res.optYes' : R.opt.converged === false ? 'res.optNo' : 'res.optSteps';
       row(t('res.opt'), `<span class="tag ${R.opt.converged ? 'ok' : R.opt.converged === false ? 'no' : ''}">${t(k, { n })}</span>`);
     }
     if (R.stationary != null) row(t('res.stationary'), t(R.stationary ? 'res.stationaryYes' : 'res.stationaryNo'));
@@ -385,10 +397,10 @@ export function createResults(ctx) {
     if (s.nImag != null) row(t('res.imagN'), s.nImag ? `<span class="tag warm">${t('res.imagV', { n: s.nImag })}</span>` : t('res.imagZero'));
     if (canBasis(R)) row(t('res.check'), V3.calc === 'busy' || !V3.calc ? t('res.checking') : V3.calc.ok ? `<span class="tag ok">${t('res.checkOk')}</span> <span class="sub">${t('res.checkErr', { e: V3.calc.err.toExponential(1) })}</span>` : `<span class="tag no">${t('res.checkBad')}</span>`);
     let h = `<div class="card"><h3>${t('res.summary')} <span class="tag">${t('fmt.' + R.format)}</span></h3>`;
-    h += `<p class="sub">${t('res.files', { files: esc(R.files.join(', ')) })}</p>`;
+    if (R.files.length) h += `<p class="sub">${t('res.files', { files: esc(R.files.join(', ')) })}</p>`;
     h += `<dl class="kv res">${rows.join('')}</dl>`;
     if (R.warnings.length) h += `<ul class="warns">${R.warnings.map(w => `<li>${t('res.warn.' + w.code, w.params)}</li>`).join('')}</ul>`;
-    if (R.atoms) h += `<p class="sub">${t('res.bondsNote')}</p>`;
+    if (R.atoms && !R.bonds) h += `<p class="sub">${t('res.bondsNote')}</p>`;
     h += `<div class="row"><button type="button" class="btn sm" data-act="resclose">${t('res.close')}</button></div></div>`;
     return h;
   }
@@ -422,7 +434,8 @@ export function createResults(ctx) {
   /* --- 최적화 --- */
   function stepInfo(F, k) {
     const f = F[k], last = F[F.length - 1], parts = [];
-    if (f.e != null) parts.push(t('res.stepE', { e: sgn(f.e, 6), d: last.e != null ? pm((f.e - last.e) * Q.KCAL, 2) : '?' }));
+    if (f.e != null && S.res && S.res.ff) parts.push(t('res.stepEff', { e: sgn(f.e * Q.KCAL, 2), d: pm((f.e - last.e) * Q.KCAL, 2) }));
+    else if (f.e != null) parts.push(t('res.stepE', { e: sgn(f.e, 6), d: last.e != null ? pm((f.e - last.e) * Q.KCAL, 2) : '?' }));
     if (f.gnorm != null) parts.push(`gnorm ${f.gnorm.toExponential(2)}`);
     if (f.conv && f.conv.length) parts.push(f.conv.map(c => `<span class="nw">${t('res.conv.' + c.key)} ${c.value.toExponential(1)}${c.thr != null ? ` / ${c.thr.toExponential(1)} ${c.ok ? '✓' : '✗'}` : ''}</span>`).join(' · '));
     return parts.join('<br>');
@@ -476,9 +489,12 @@ export function createResults(ctx) {
     const vb = R.vib, n = vb.freq.length, sf = scaleNow(), nImag = vb.freq.filter(f => f < 0).length, hasModes = !!vb.modes, match = matchScale(R);
     let h = `<div class="card"><h3>${t('res.vibTitle', { n })}</h3>`;
     h += `<p class="sub">${nImag ? `<span class="tag warm">${t('res.imagV', { n: nImag })}</span> ${t('res.imagSome')}` : t('res.imagNone')}</p>`;
+    if (R.ff) h += `<p class="sub">${t('res.ffVibNote')}</p>`;
+    else {
     h += `<div class="rrow"><label for="rscale">${t('res.scale')}</label><select id="rscale">${SCALES.map(([k, v]) => `<option value="${esc(k)}"${V3.scale === k ? ' selected' : ''}>${k === 'none' ? t('res.scaleNone') : k === 'custom' ? t('res.scaleCustom') : `${esc(k)} (${v.toFixed(3)})${match && match[0] === k ? ' ✓' : ''}`}</option>`).join('')}</select>`;
     if (V3.scale === 'custom') h += `<input type="number" id="rcustom" min="0.5" max="1.5" step="0.001" value="${V3.custom}" aria-label="${t('res.scaleCustom')}">`;
     h += `</div><p class="sub">${t('res.scaleNote')}${match ? ' ' + t('res.scaleMatch', { m: esc(match[0]), v: match[1].toFixed(3) }) : ''}</p>`;
+    }
     h += `<div class="vhead"><span>#</span><span>${t('res.vibFreq')}${sf !== 1 ? ` ×${sf.toFixed(3)}` : ''}</span><span>${t('res.vibIR')}</span><span>${t('res.vibSym')}</span></div><div class="vlist">`;
     for (let k = 0; k < n; k++) {
       h += `<button type="button" class="vrow" aria-pressed="${k === V3.mode}" data-act="rmode" data-v="${k}"${hasModes ? '' : ' disabled'}><span>${k + 1}</span><span>${freqText(vb.freq[k], sf)}</span><span>${vb.ir ? vb.ir[k].toFixed(2) : '–'}</span><span>${vb.sym && vb.sym[k] ? symLabel(vb.sym[k]) : ''}</span></button>`;
@@ -740,5 +756,5 @@ export function createResults(ctx) {
     else if (id === 'respc') { V3.esp = el.checked; if (M && !M.both) runSurface(M.sel); else renderSide(); }
   });
 
-  return { openFiles, render, act, live, settle, decorate, get view() { return V3; } };
+  return { openFiles, openComputed, render, act, live, settle, decorate, get view() { return V3; } };
 }

@@ -10,6 +10,7 @@ import { createResults } from './results.js';
 import { createOrganic } from './organic.js';
 import { createDraw } from './draw-ui.js';
 import { createMO } from './mo-ui.js';
+import { createFF } from './ff-ui.js';
 import { t, has, lang, initLang, setLang, onLang, LANGS, LANG_NAMES } from '../i18n/index.js';
 const DATA = { LIB, CHAL };
 const $ = s => document.querySelector(s);
@@ -389,8 +390,8 @@ function renderRotbar() {
 /* ---------- 오른쪽 칸 전체 ---------- */
 function renderSide() {
   document.querySelectorAll('.stabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === S.tab)));
-  ['ana', 'd2', 'mo', 'lib', 'iso', 'res'].forEach(k => { $('#p-' + k).hidden = S.tab !== k; });
-  if (S.tab === 'ana') renderAna(); else if (S.tab === 'd2') DRAW.render(); else if (S.tab === 'mo') MODIAG.render(); else if (S.tab === 'lib') renderLib(); else if (S.tab === 'iso') renderIso(); else RES.render();
+  ['ana', 'd2', 'mo', 'lib', 'iso', 'ff', 'res'].forEach(k => { $('#p-' + k).hidden = S.tab !== k; });
+  if (S.tab === 'ana') renderAna(); else if (S.tab === 'd2') DRAW.render(); else if (S.tab === 'mo') MODIAG.render(); else if (S.tab === 'lib') renderLib(); else if (S.tab === 'iso') renderIso(); else if (S.tab === 'ff') FF.render(); else RES.render();
 }
 function syncViewer() {
   V.sel = new Set(S.sel >= 0 ? [S.sel] : []); V.selBond = S.tool === 'rotate' ? S.rotBond : S.selBond; V.measure = S.measure.slice(); V.hl = S.hl;
@@ -494,6 +495,8 @@ const RES = createResults({ S, V, MOL, $, esc, fmt, status, toast, engText, load
 const ORG = createOrganic({ S, V, MOL, $, esc, fmt, status, toast, engText, loadMol, modify, renderSide, syncViewer });
 const DRAW = createDraw({ S, MOL, esc, loadMol, status, engText });
 const MODIAG = createMO({ MOL });
+// 역장(MMFF94) 계산 탭 (worker/ff.js)
+const FF = createFF({ S, V, MOL, $, esc, status, engText, commit, compute, RES, renderSide });
 
 /* ---------- 이벤트 ---------- */
 document.addEventListener('click', e => {
@@ -536,7 +539,7 @@ document.addEventListener('click', e => {
     case 'lang': setLang(v); break;
     case 'drawNew': case 'drawEdit': DRAW.acts[b.dataset.act](); break;
     case 'moPick': MODIAG.acts.moPick(b); break;
-    default: if (!ORG.act(b.dataset.act, b)) RES.act(b.dataset.act, b);
+    default: if (!ORG.act(b.dataset.act, b) && !FF.act(b.dataset.act, b)) RES.act(b.dataset.act, b);
   }
 });
 document.addEventListener('submit', e => {

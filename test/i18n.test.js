@@ -124,7 +124,7 @@ export default async function ({ ok }) {
   const codes = new Map();
   {
     const re = /\b(fail|NO|BAD|engineError)\(\s*('(?:[^'\\]|\\.)*'|`[^`]*`)\s*,\s*'(\w+)'/g;
-    for (const d of ['src/engine', 'src/qc']) for (const f of readdirSync(join(root, d)).filter(f => f.endsWith('.js'))) for (const m of read(d + '/' + f).matchAll(re)) codes.set(m[3], f);
+    for (const d of ['src/engine', 'src/qc', 'src/ff']) for (const f of readdirSync(join(root, d)).filter(f => f.endsWith('.js'))) for (const m of read(d + '/' + f).matchAll(re)) codes.set(m[3], f);
     const noEn = [...codes.keys()].filter(c => !(('eng.' + c) in en));
     const stale = Object.keys(en).filter(k => k.startsWith('eng.') && !codes.has(k.slice(4)));
     ok(codes.size >= 85, 'engine codes found in source ' + codes.size);

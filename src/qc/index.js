@@ -18,6 +18,7 @@ import { perceive } from '../engine/io.js';
 import { newMol, addAtom } from '../engine/mol.js';
 
 export { BOHR, DEBYE, EV, KCAL, homoIndex, warn };
+export { ffResult } from './ff.js';
 
 const isInt = s => /^\s*\d+\s*$/.test(s);
 export function detect(name, text) {
@@ -209,8 +210,10 @@ export function withGeometry(res, atoms) {
 // 결과 → v1 분자. 결합은 대표 구조(마지막)에서 한 번 정하고, 단계를 넘길 때는 좌표만 바꾼다
 export function resultMol(res) {
   const m = newMol();
-  res.atoms.forEach(a => addAtom(m, a.el || sym(a.z) || 'C', a.p.slice()));
-  perceive(m);
+  res.atoms.forEach((a, i) => addAtom(m, a.el || sym(a.z) || 'C', a.p.slice(), res.formal ? res.formal[i] : 0));
+  // 앱이 계산한 결과(역장)는 계산한 분자의 결합을 그대로 쓴다
+  if (res.bonds) res.bonds.forEach(b => m.bonds.push({ a: b.a, b: b.b, o: b.o }));
+  else perceive(m);
   return m;
 }
 export function framePos(res, k) { const f = res.frames[k]; return f && f.p ? f.p : null; }

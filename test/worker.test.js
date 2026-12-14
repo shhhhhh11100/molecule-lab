@@ -21,7 +21,8 @@ const settle = p => p.then(v => ({ v }), e => ({ e }));
 
 export default async function ({ ok }) {
   const bundle = await buildWorker();
-  ok(bundle.js.length > 200 && bundle.js.length < 50000, 'worker bundle built ' + bundle.js.length + ' B');
+  // M3부터 MMFF94 매개변수 표(약 105 KB)와 역장 코드가 들어간다
+  ok(bundle.js.length > 200 && bundle.js.length < 300000, 'worker bundle built ' + bundle.js.length + ' B');
   ok(!/<\/script|<!--/i.test(bundle.js), 'worker bundle can sit inside <script>');
 
   const backends = [
@@ -54,6 +55,14 @@ export default async function ({ ok }) {
     const e3 = await job.done.catch(e => e);
     ok(e3 && e3.code === 'cancelled' && Date.now() - t0 < 400, name + ': cooperative cancel ' + (Date.now() - t0) + ' ms');
     ok((await C.run('ping', 'again').done).echo === 'again', name + ': works after cancel');
+    // 역장 작업(M3): Float64Array 단계와 오류 코드가 작업자를 건너온다
+    {
+      const mol = { atoms: [{ el: 'O', p: [0, 0, 0], q: 0 }, { el: 'H', p: [1.0, 0.1, 0], q: 0 }, { el: 'H', p: [-0.3, 0.95, 0], q: 0 }], bonds: [{ a: 0, b: 1, o: 1 }, { a: 0, b: 2, o: 1 }] };
+      const o = await C.run('ff.opt', { mol, keep: 10 }).done;
+      ok(o.converged && o.x instanceof Float64Array && o.x.length === 9 && o.frames.length >= 2 && o.frames[0].x instanceof Float64Array && o.charges.length === 3, name + ': ff.opt round trip');
+      const e6 = await C.run('ff.opt', { mol: { atoms: [{ el: 'Xe', p: [0, 0, 0], q: 0 }], bonds: [] } }).done.catch(e => e);
+      ok(e6.code === 'ffElement' && e6.params && e6.params.el === 'Xe', name + ': ff error keeps code ' + e6.code);
+    }
     // 강제 취소: 양보하지 않는 작업은 작업자를 끝내고 새로 띄운다. 뒤에 줄 선 작업은 새 작업자가 한다
     if (name !== 'inline') {
       const t1 = Date.now(), spin = C.run('spin', { ms: 6000 }), queued = C.run('ping', 'queued');

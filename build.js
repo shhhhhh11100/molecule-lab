@@ -33,6 +33,17 @@ function notices(metas) {
   });
 }
 
+// MMFF94 매개변수 표(src/ff/mmff-data.js)의 출처: RDKit Params.cpp에서 옮겼다 → RDKit 라이선스 원문과 Merck 저작권 줄
+function ffNotice() {
+  const head = read('src/ff/mmff-data.js').split('\n').slice(0, 6).join('\n');
+  const sha = (head.match(/커밋 ([0-9a-f]{40})/) || [])[1];
+  if (!sha) throw new Error('mmff-data.js 머리말에서 RDKit 커밋을 찾을 수 없어요');
+  return ['', `  이 파일의 MMFF94 매개변수 표는 RDKit(Code/ForceField/MMFF/Params.cpp, 커밋 ${sha})에서 옮겼습니다.`,
+    '  표 원본: MMFF94 parameter files, Copyright (c) Merck and Co., Inc., 1994, 1995, 1996. All Rights Reserved.',
+    '  T. A. Halgren, J. Comput. Chem. 17, 490-641 (1996).', '  RDKit 라이선스:', '',
+    ...lf(read('src/ff/LICENSE-RDKit.txt')).trim().split('\n').map(s => s ? '  ' + s : '')];
+}
+
 // 계산 작업자 번들: 본 번들 안에 문자열로 들어가 Blob URL로 뜬다 (src/worker/client.js)
 export async function buildWorker() {
   const r = await esbuild.build({ ...common, entryPoints: ['src/worker/entry.js'] });
@@ -51,6 +62,7 @@ export async function build() {
     '  분자 실험실 (Molecule Lab) · MIT License · https://github.com/shhhhhh11100/molecule-lab',
     '  이 파일은 빌드 결과물입니다. 원본은 저장소의 src/ 에 있어요.',
     ...libs.flatMap(l => ['', `  이 파일에는 ${l.name} ${l.version} (${l.license})이 들어 있습니다:`, '', ...l.text.split('\n').map(s => s ? '  ' + s : '')]),
+    ...ffNotice(),
     '-->'].join('\n');
   if (notice.slice(4, -3).includes('--')) throw new Error('라이선스 고지에 -- 가 있어 HTML 주석에 넣을 수 없어요');
   let html = read('src/shell.html');
