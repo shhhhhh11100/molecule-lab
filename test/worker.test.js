@@ -62,6 +62,13 @@ export default async function ({ ok }) {
       ok(o.converged && o.x instanceof Float64Array && o.x.length === 9 && o.frames.length >= 2 && o.frames[0].x instanceof Float64Array && o.charges.length === 3, name + ': ff.opt round trip');
       const e6 = await C.run('ff.opt', { mol: { atoms: [{ el: 'Xe', p: [0, 0, 0], q: 0 }], bonds: [] } }).done.catch(e => e);
       ok(e6.code === 'ffElement' && e6.params && e6.params.el === 'Xe', name + ': ff error keeps code ' + e6.code);
+      // 반경험 작업(M4): 계산 결과 모양(기저·MO 계수)이 작업자를 건너온다
+      const r = await C.run('semi.nddo', { mol, method: 'PM3' }).done;
+      ok(r.format === 'semi' && r.mo.alpha.C instanceof Float64Array && r.basis.nbf === 6 && Math.abs(r.semi.hof + 51) < 5 && r.charges.nddo.length === 3, name + ': semi.nddo round trip ' + (r.semi && r.semi.hof));
+      const h = await C.run('semi.huckel', { mol: { atoms: [['C', 0, 0], ['C', 1.34, 0], ['H', -0.6, 0.9], ['H', -0.6, -0.9], ['H', 1.94, 0.9], ['H', 1.94, -0.9]].map(([el, x, y]) => ({ el, p: [x, y, 0], q: 0 })), bonds: [{ a: 0, b: 1, o: 2 }, { a: 0, b: 2, o: 1 }, { a: 0, b: 3, o: 1 }, { a: 1, b: 4, o: 1 }, { a: 1, b: 5, o: 1 }] } }).done;
+      ok(h.systems.length === 1 && Math.abs(h.systems[0].x[0] - 1) < 1e-9 && h.normals.length === 2, name + ': semi.huckel round trip');
+      const e7 = await C.run('semi.eht', { mol: { atoms: [{ el: 'Xe', p: [0, 0, 0], q: 0 }], bonds: [] } }).done.catch(e => e);
+      ok(e7.code === 'semiElement' && e7.params && e7.params.el === 'Xe', name + ': semi error keeps code ' + e7.code);
     }
     // 강제 취소: 양보하지 않는 작업은 작업자를 끝내고 새로 띄운다. 뒤에 줄 선 작업은 새 작업자가 한다
     if (name !== 'inline') {

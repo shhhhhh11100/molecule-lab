@@ -9,6 +9,8 @@
      atomColors(원자마다 색, 전하), atomText(원자 아래 글자, 전하 값), setSurfaces([{ pos, nrm, idx, color | colors, opacity }])
      (등치면: 한 번 만들어 두고 surfOn으로 켜고 끈다. 고르기에는 끼지 않는다)
      draw()는 매번 this.m에서 인스턴스 행렬을 다시 만든다(결합 회전 막대는 좌표를 제자리에서 바꾼다).
+   · 휘켈 MO(M4): moLobes [{ atom, n:[x,y,z], c }] — 있으면 p 오비탈 대신 원자마다 계수 c의 크기만큼 로브를 그린다
+     (n 쪽 로브의 색이 c의 부호, 반대쪽은 반대 색). 가장 큰 |c|가 보통 로브 크기
    · WebGL2를 쓸 수 없으면 안내 문구를 보여 주고, 같은 API로 아무것도 그리지 않는다(분석·도감·파일은 그대로). ?gl=0 으로 시험 */
 import {
   WebGLRenderer, Scene, PerspectiveCamera, Group, InstancedMesh, InstancedBufferAttribute,
@@ -74,7 +76,7 @@ export class Viewer {
   constructor(cv, opt) {
     this.cv = cv; this.opt = opt || {};
     this.R = defaultView(); this.zoom = 1; this.pan = [0, 0]; this.center = [0, 0, 0]; this.ext = 4; this.rCur = 4;
-    this.m = null; this.style = 'ball'; this.showH = true; this.labels = 'none'; this.porb = false;
+    this.m = null; this.style = 'ball'; this.showH = true; this.labels = 'none'; this.porb = false; this.moLobes = null;
     this.sel = new Set(); this.hover = null; this.hl = new Set(); this.measure = []; this.selBond = -1; this.chainNo = null;
     this.W = 0; this.H = 0; this.dpr = 1; this.porbCache = null; this.dirty = true; this.raf = 0; this.P = null;
     this.arrows = []; this.atomColors = null; this.atomText = null; this.surfOn = true; this.surfs = []; this.surfBound = null;
@@ -127,7 +129,7 @@ export class Viewer {
     this.draw();
   }
   setMol(m, fit) {
-    this.m = m; this.porbCache = null; this._rings = null;
+    this.m = m; this.porbCache = null; this._rings = null; this.moLobes = null;
     if (fit) this.fit();
     this.draw();
   }
@@ -194,10 +196,20 @@ export class Viewer {
     });
     C.end();
     // p 오비탈
-    const O = this.lobes; O.begin(sc.lobes.length);
-    sc.lobes.forEach((l, i) => {
+    let lobes = sc.lobes;
+    if (this.moLobes && style !== 'space') {
+      const cmax = Math.max(1e-9, ...this.moLobes.map(l => Math.abs(l.c)));
+      lobes = [];
+      for (const l of this.moLobes) {
+        const k = Math.abs(l.c) / cmax; if (k < 0.04 || !m.atoms[l.atom]) continue;
+        for (const sign of [1, -1]) lobes.push({ p: m.atoms[l.atom].p, dir: mul(l.n, sign), sign: sign * Math.sign(l.c), k: 0.25 + 0.95 * k });
+      }
+    }
+    const O = this.lobes; O.begin(lobes.length);
+    lobes.forEach((l, i) => {
       _d.set(l.dir[0], l.dir[1], l.dir[2]).normalize(); _q.setFromUnitVectors(_Y, _d); _p.set(l.p[0], l.p[1], l.p[2]);
-      O.mesh.setMatrixAt(i, _m.compose(_p, _q, _one)); O.mesh.setColorAt(i, l.sign > 0 ? this.lobeCol.pos : this.lobeCol.neg);
+      if (l.k) _s.set(l.k, l.k, l.k);
+      O.mesh.setMatrixAt(i, _m.compose(_p, _q, l.k ? _s : _one)); O.mesh.setColorAt(i, l.sign > 0 ? this.lobeCol.pos : this.lobeCol.neg);
     });
     O.end();
     this.buildArrows();
